@@ -64,7 +64,6 @@ from .const import (
     CONF_GRANTED_AT,
     CONF_INITIAL,
     CONF_INVERTER_STATUS,
-    CONF_LIFETIME_COUNTER,
     CONF_MIGRATE_FROM,
     CONF_MIN_INTERVAL,
     CONF_MONTHLY_CREDITS,
@@ -506,9 +505,6 @@ class SolarEdgeOptionsFlow(OptionsFlow):
                         translation_key=CONF_INVERTER_STATUS,
                     )
                 ),
-                vol.Required(
-                    CONF_LIFETIME_COUNTER, default=current.lifetime_counter
-                ): BooleanSelector(),
                 vol.Required(
                     CONF_MONTHLY_CREDITS, default=current.monthly_credits
                 ): NumberSelector(

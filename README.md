@@ -48,7 +48,6 @@ available in English and Polish and follows the language set in your Home Assist
 | Consumption / import / export / self-consumption today | +1 credit per poll | option, only for sites with a meter |
 | Battery | +1 credit per poll | option, experimental |
 | Inverter mode, temperature, power limit | 1 credit per read | option: once an hour or every poll; keeps the last real value while the inverter sleeps |
-| Lifetime energy from the onboard counter | 1 credit/day | option; replaces the summed value (the higher of the two), may add a one-time step to statistics |
 | Diagnostics: credits used, remaining, projected and run-out day, poll interval, next poll, data as of, consent expiry | 0 | |
 
 The more "per poll" sensor groups you enable, the less often the integration can poll. Before

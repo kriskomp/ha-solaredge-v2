@@ -89,8 +89,7 @@
           "billing_day": "Dzień miesiąca, w którym zaczyna się cykl kredytów (Dashboard w portalu deweloperskim)",
           "reserve_percent": "Rezerwa niewykorzystywana",
           "min_interval": "Najkrótszy dozwolony interwał",
-          "inverter_status": "Stan falownika: tryb, temperatura, limit mocy (1 kredyt za odczyt)",
-          "lifetime_counter": "Energia całkowita z licznika falownika (1 kredyt dziennie). Może różnić się od sumowanej: włączenie może dać jednorazowy skok w statystykach"
+          "inverter_status": "Stan falownika: tryb, temperatura, limit mocy (1 kredyt za odczyt)"
         }
       },
       "confirm": {

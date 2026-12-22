@@ -6,7 +6,7 @@ Rules this coordinator follows:
 * One credit per poll by default: the QUARTER_HOUR inverter telemetry gives
   power, today's energy, peak, voltage, current and frequency in one call.
 * Month / year / lifetime totals cost one extra call per day.
-* Every call is counted locally (the API has no monthly counter).
+* The credit balance comes from SolarEdge (free); a local count is the fallback.
 * The state is saved to .storage after every poll. A restart or reload shows
   the cached values immediately and the next poll happens at
   ``last poll + interval``, never right away.
@@ -66,7 +66,6 @@ from .const import (
     CONF_GRANTED_AT,
     CONF_INITIAL,
     CONF_INVERTER_STATUS,
-    CONF_LIFETIME_COUNTER,
     CONF_MIN_INTERVAL,
     CONF_MONTHLY_CREDITS,
     CONF_OVERVIEW,
@@ -122,7 +121,6 @@ class Options:
     overview: bool
     storage: bool
     inverter_status: str
-    lifetime_counter: bool
 
     @classmethod
     def from_mapping(cls, options: dict[str, Any], default_billing_day: int) -> Options:
@@ -138,7 +136,6 @@ class Options:
             overview=bool(options.get(CONF_OVERVIEW, False)),
             storage=bool(options.get(CONF_STORAGE, False)),
             inverter_status=options.get(CONF_INVERTER_STATUS, STATUS_OFF),
-            lifetime_counter=bool(options.get(CONF_LIFETIME_COUNTER, False)),
         )
 
     @property
@@ -155,9 +152,7 @@ class Options:
     def daily_fixed_calls(self) -> float:
         """Credits spent once a day or less, averaged per day."""
         # site + devices once a week, previous-years sum once a year
-        return (
-            int(self.totals) + int(self.alerts) + int(self.lifetime_counter) + 2 / 7 + 1 / 365
-        )
+        return int(self.totals) + int(self.alerts) + 2 / 7 + 1 / 365
 
 
 def default_billing_day(entry: ConfigEntry) -> int:
@@ -795,22 +790,6 @@ class SolarEdgeCoordinator(DataUpdateCoordinator[SiteState]):
             body = await client.inverter_status(site, max(midnight, now - STATUS_WINDOW), now)
             state.status = merge_status(state.status, body)
             state.status_fetched = now
-
-        # Read once a day; "fetched" is not carried over by the midnight roll.
-        if opts.lifetime_counter and (
-            not state.counter or state.counter.get("fetched") != today.isoformat()
-        ):
-            body = await client.lifetime_energy(site)
-            wh = to_watt_hours(body.get("energy"), body.get("unit") or "WH")
-            if wh is not None:
-                # A lagging API value must not pull the total backwards.
-                wh = max(wh, state.counter_wh(today) or 0.0)
-                state.counter = {
-                    "day": today.isoformat(),
-                    "fetched": today.isoformat(),
-                    "wh": wh,
-                    "today_wh": state.today.energy_wh,
-                }
 
         if opts.totals:
             totals = state.totals

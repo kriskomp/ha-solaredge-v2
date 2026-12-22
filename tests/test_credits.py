@@ -104,7 +104,6 @@ async def test_options_hide_what_solaredge_reports(
             "overview": False,
             "storage": False,
             "inverter_status": "hourly",
-            "lifetime_counter": False,
             "reserve_percent": 10,
             "min_interval": 10,
         },

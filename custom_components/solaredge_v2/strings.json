@@ -89,8 +89,7 @@
           "billing_day": "Day of month the credit cycle starts (see the developer portal Dashboard)",
           "reserve_percent": "Reserve kept unused",
           "min_interval": "Shortest allowed interval",
-          "inverter_status": "Inverter status: mode, temperature, power limit (1 credit per read)",
-          "lifetime_counter": "Lifetime energy from the onboard counter (1 credit a day). May differ from the summed value: switching it on can add a one-time step to statistics"
+          "inverter_status": "Inverter status: mode, temperature, power limit (1 credit per read)"
         }
       },
       "confirm": {

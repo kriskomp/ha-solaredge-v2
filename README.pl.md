@@ -47,7 +47,6 @@ polsku i po angielsku i przełącza się sam według języka ustawionego w profi
 | Zużycie / import / eksport / autokonsumpcja dziś | +1 kredyt na odczyt | opcja, tylko instalacje z licznikiem |
 | Magazyn energii | +1 kredyt na odczyt | opcja, eksperymentalne |
 | Tryb, temperatura i limit mocy falownika | 1 kredyt za odczyt | opcja: raz na godzinę albo przy każdym odczycie; gdy falownik śpi, zostaje ostatnia prawdziwa wartość |
-| Energia całkowita z licznika falownika | 1 kredyt/dobę | opcja; zastępuje wartość sumowaną (wyższa z dwóch), może dać jednorazowy skok w statystykach |
 | Diagnostyka: wykorzystane, pozostałe, prognoza i dzień wyczerpania kredytów, interwał, następny odczyt, dane aktualne na, wygaśnięcie zgody | 0 | |
 
 Im więcej grup sensorów płatnych „na odczyt” włączysz, tym rzadziej integracja może odczytywać
@@ -165,8 +164,8 @@ powiadomienie w *Ustawienia → Naprawy* z polem do potwierdzenia dnia.
 
 ### 4. Opcje
 
-*Konfiguruj* na integracji: tryb pracy, grupy sensorów, limit miesięczny i dzień resetu cyklu (tylko gdy nie podaje ich SolarEdge),
-rezerwa i minimalny interwał. Po zatwierdzeniu formularza integracja pokazuje, jak często
+*Konfiguruj* na integracji: tryb pracy, grupy sensorów, limit miesięczny i dzień
+resetu cyklu (tylko gdy nie podaje ich SolarEdge), rezerwa i minimalny interwał. Po zatwierdzeniu formularza integracja pokazuje, jak często
 będzie odczytywać dane przy nowych ustawieniach.
 
 ## Odświeżanie na żądanie

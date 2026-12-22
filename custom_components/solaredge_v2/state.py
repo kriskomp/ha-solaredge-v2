@@ -285,20 +285,12 @@ class SiteState:
     last_success: datetime | None = None
     status: dict[str, dict] = field(default_factory=dict)  # per inverter (optional)
     status_fetched: datetime | None = None
-    counter: dict[str, Any] | None = None  # lifetime counter: day, fetched, wh, today_wh
 
     def roll_day(self, new_day: date) -> bool:
         """Midnight: fold the finished day into the baselines and start a new one."""
         if self.today is None or self.today.day >= new_day:
             return False
         self.totals.roll(self.today.day, self.today.energy_wh, new_day)
-        if self.counter and self.counter["day"] == self.today.day.isoformat():
-            # Add what was produced after the counter was read.
-            self.counter = {
-                "day": new_day.isoformat(),
-                "wh": self.counter["wh"] + max(0.0, self.today.energy_wh - self.counter["today_wh"]),
-                "today_wh": 0.0,
-            }
         self.today = DayReading(day=new_day, energy_wh=0.0, power_w=0.0)
         self.overview = None
         self.storage = None
@@ -322,27 +314,8 @@ class SiteState:
         """This year's production."""
         return self._with_today(self.totals.year_wh, today)
 
-    def counter_wh(self, today: date) -> float | None:
-        if not self.counter:
-            return None
-        produced = 0.0
-        if self.counter["day"] == today.isoformat() and self.today and self.today.day == today:
-            produced = max(0.0, self.today.energy_wh - self.counter["today_wh"])
-        return self.counter["wh"] + produced
-
-    def lifetime_wh(self, today: date, *, use_counter: bool = False) -> float | None:
-        """Production since installation.
-
-        With the onboard counter on, the higher of it and the summed history wins
-        (the counter may not include a replaced inverter).
-        """
-        summed = self._summed_lifetime_wh(today)
-        counter = self.counter_wh(today) if use_counter else None
-        if counter is None:
-            return summed
-        return counter if summed is None else max(counter, summed)
-
-    def _summed_lifetime_wh(self, today: date) -> float | None:
+    def lifetime_wh(self, today: date) -> float | None:
+        """Production since installation."""
         year = self.year_wh(today)
         if year is None or self.totals.prior_years_wh is None:
             return None
@@ -364,7 +337,6 @@ class SiteState:
             "last_success": _dt(self.last_success),
             "status": self.status,
             "status_fetched": _dt(self.status_fetched),
-            "counter": self.counter,
         }
 
     @classmethod
@@ -386,5 +358,4 @@ class SiteState:
             last_success=parse_datetime(data.get("last_success")),
             status=data.get("status") or {},
             status_fetched=parse_datetime(data.get("status_fetched")),
-            counter=data.get("counter"),
         )

@@ -200,10 +200,8 @@ SITE_SENSORS: tuple[SiteSensorDescription, ...] = (
     SiteSensorDescription(
         key="lifetime_energy",
         translation_key="lifetime_energy",
-        value_fn=lambda c: c.state.lifetime_wh(
-            c.today(), use_counter=c.options.lifetime_counter
-        ),
-        enabled_fn=lambda o: o.totals or o.lifetime_counter,
+        value_fn=lambda c: c.state.lifetime_wh(c.today()),
+        enabled_fn=lambda o: o.totals,
         **SITE_ENERGY,
     ),
     SiteSensorDescription(

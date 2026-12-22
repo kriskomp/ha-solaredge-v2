@@ -113,10 +113,6 @@ class SolarEdgeClient:
             [("resolution", "QUARTER_HOUR"), *window(start, end)],
         )
 
-    async def lifetime_energy(self, site_id: int | str) -> Any:
-        """GET /sites/{id}/lifetime-energy: the onboard cumulative counter."""
-        return await self.request(f"/sites/{site_id}/lifetime-energy")
-
     async def site(self, site_id: int | str) -> Any:
         """GET /sites/{id}."""
         return await self.request(f"/sites/{site_id}")

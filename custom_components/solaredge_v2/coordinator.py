@@ -44,6 +44,7 @@ from .api import (
     SolarEdgeError,
     SolarEdgeOAuthError,
     SolarEdgeRateLimitError,
+    SolarEdgeResponseError,
     TokenSet,
     parse_telemetry,
     refresh_tokens,
@@ -670,6 +671,23 @@ class SolarEdgeCoordinator(DataUpdateCoordinator[SiteState]):
         state.totals.set_prior_years(total, today)
 
     # ------------------------------------------------------------------ export
+
+    async def async_account_credits(self) -> dict[str, Any]:
+        """Test call: the raw SolarEdge balance next to the local counter.
+
+        Errors are returned, not raised: whether Site Access may call this
+        endpoint at all is what the test has to show.
+        """
+        result: dict[str, Any] = {
+            "local": {"used": self.ledger.used, "remaining": self.credits_remaining},
+        }
+        try:
+            result["solaredge"] = await self.client.account_credits()
+        except SolarEdgeResponseError as err:
+            result["error"] = {"status": err.status, "detail": str(err)}
+        except (SolarEdgeError, ConfigEntryAuthFailed) as err:
+            result["error"] = {"status": None, "detail": str(err)}
+        return result
 
     async def async_export_energy(
         self, start: date, end: date, days_per_call: int

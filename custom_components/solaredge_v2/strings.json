@@ -296,6 +296,16 @@
           "description": "Days requested in one API call (default and maximum 31, the API limit for DAY resolution)."
         }
       }
+    },
+    "get_account_credits": {
+      "name": "Check account credits (test)",
+      "description": "Ask SolarEdge for the credit balance of the account (costs no credits) and show the raw answer next to the local counter.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Site",
+          "description": "Only needed with more than one site."
+        }
+      }
     }
   }
 }

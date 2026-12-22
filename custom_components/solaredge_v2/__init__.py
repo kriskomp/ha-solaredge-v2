@@ -29,6 +29,7 @@ from .const import (
     EXPORT_MAX_DAYS_PER_CALL,
     MANUFACTURER,
     SERVICE_EXPORT_ENERGY,
+    SERVICE_GET_CREDITS,
     SERVICE_REFRESH,
     SERVICE_SET_CREDITS,
     STORAGE_VERSION,
@@ -74,6 +75,16 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
             call.data[ATTR_DAYS_PER_CALL],
         )
 
+    async def get_account_credits(call: ServiceCall) -> ServiceResponse:
+        return await _coordinator(call).async_account_credits()
+
+    hass.services.async_register(
+        DOMAIN,
+        SERVICE_GET_CREDITS,
+        get_account_credits,
+        schema=vol.Schema({vol.Optional(ATTR_CONFIG_ENTRY_ID): cv.string}),
+        supports_response=SupportsResponse.ONLY,
+    )
     hass.services.async_register(
         DOMAIN,
         SERVICE_SET_CREDITS,

@@ -175,6 +175,8 @@ Odczyt poza harmonogramem: akcja `solaredge_v2.refresh`.
 - `solaredge_v2.set_credits_used`: ustawia lokalny licznik na liczbę z portalu
   (*Dashboard → Credit cycle*).
 - `solaredge_v2.refresh`: natychmiastowy odczyt (zużywa kredyty).
+- `solaredge_v2.get_account_credits` (testowa): saldo kredytów konta według SolarEdge
+  (darmowe wywołanie) obok licznika lokalnego.
 - `solaredge_v2.export_energy`: pobiera **energię dobową** (Wh) z API dla
   `start_date`..`end_date` do JEDNEGO pliku, `/config/solaredge_v2_export.json`. Plik jest
   czytany najpierw i pobierane są tylko brakujące w nim dni (jedno wywołanie = jeden kredyt na

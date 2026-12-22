@@ -8,6 +8,18 @@ Numeracja wersji: `RRRR.MM.DD.N`. Wydanie na GitHubie powstaje automatycznie po 
 w `manifest.json` na gałęzi `main`, a jego opis to odpowiednia sekcja tego pliku: najpierw po
 angielsku, niżej po polsku.
 
+## 2026.12.22.1
+
+- New action **`solaredge_v2.get_account_credits`** (test): calls `GET /accounts/credits`
+  (API 2.3, costs no credits) and returns the raw answer, or the HTTP error, next to the local
+  counter. Sensors and polling are unchanged.
+
+### Polski
+
+- Nowa akcja **`solaredge_v2.get_account_credits`** (testowa): wywołuje `GET /accounts/credits`
+  (API 2.3, nie kosztuje kredytów) i zwraca surową odpowiedź albo błąd HTTP obok licznika
+  lokalnego. Sensory i odpytywanie bez zmian.
+
 ## 2026.11.17.1
 
 - New action **`solaredge_v2.export_energy`**: fetches the daily energy (Wh) from the API into

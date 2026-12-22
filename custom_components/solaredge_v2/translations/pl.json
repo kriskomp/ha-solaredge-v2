@@ -296,6 +296,16 @@
           "description": "Dni pobierane jednym wywołaniem API (domyślnie i maksymalnie 31, limit API dla rozdzielczości DAY)."
         }
       }
+    },
+    "get_account_credits": {
+      "name": "Sprawdź kredyty konta (test)",
+      "description": "Pyta SolarEdge o saldo kredytów konta (nie kosztuje kredytów) i pokazuje surową odpowiedź obok licznika lokalnego.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Instalacja",
+          "description": "Potrzebne tylko przy więcej niż jednej instalacji."
+        }
+      }
     }
   }
 }

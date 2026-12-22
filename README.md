@@ -180,6 +180,8 @@ outside the schedule, use the `solaredge_v2.refresh` action.
 - `solaredge_v2.set_credits_used`: sets the local counter to the number shown in the portal
   (*Dashboard → Credit cycle*).
 - `solaredge_v2.refresh`: polls immediately (spends credits).
+- `solaredge_v2.get_account_credits` (test): the account credit balance as SolarEdge reports it
+  (free call), next to the local counter.
 - `solaredge_v2.export_energy`: fetches the **daily energy** (Wh) from the API for
   `start_date`..`end_date` into ONE file, `/config/solaredge_v2_export.json`. The file is read
   first and only the days missing from it are requested (one call = one credit per

@@ -21,6 +21,7 @@
   },
   "services": {
     "set_credits_used": {"service": "mdi:counter"},
-    "refresh": {"service": "mdi:refresh"}
+    "refresh": {"service": "mdi:refresh"},
+    "get_account_credits": {"service": "mdi:counter"}
   }
 }

@@ -181,6 +181,7 @@ outside the schedule, use the `solaredge_v2.refresh` action.
 - `solaredge_v2.set_credits_used`: fallback only; sets the local counter to the number shown in
   the portal (*Dashboard → Credit cycle*). The next successful balance read overwrites it.
 - `solaredge_v2.refresh`: polls immediately (spends credits).
+- `solaredge_v2.probe_endpoints` (test, 2 credits): raw inverter status and lifetime energy.
 - `solaredge_v2.export_energy`: fetches the **daily energy** (Wh) from the API for
   `start_date`..`end_date` into ONE file, `/config/solaredge_v2_export.json`. The file is read
   first and only the days missing from it are requested (one call = one credit per

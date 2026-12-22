@@ -18,6 +18,8 @@ angielsku, niżej po polsku.
   day falls before the reset.
 - Paid overage is never planned for: the limit is the plan's allocation.
 - CI: `habluetooth` pinned, a newer release broke the test harness.
+- Test action `solaredge_v2.probe_endpoints` (2 credits): raw inverter status and lifetime
+  energy counter, to be replaced by options before release.
 
 ### Polski
 
@@ -29,6 +31,8 @@ angielsku, niżej po polsku.
   gdy ten dzień wypada przed resetem.
 - Płatne przekroczenie limitu nigdy nie jest planowane: limitem jest pula z planu.
 - CI: przypięty `habluetooth`, nowsze wydanie psuło testy.
+- Testowa akcja `solaredge_v2.probe_endpoints` (2 kredyty): surowy stan falownika i licznik
+  energii całkowitej; przed wydaniem zastąpią ją opcje.
 
 ## 2026.11.17.1
 

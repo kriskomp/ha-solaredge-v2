@@ -303,6 +303,16 @@
           "description": "Days requested in one API call (default and maximum 31, the API limit for DAY resolution)."
         }
       }
+    },
+    "probe_endpoints": {
+      "name": "Probe new endpoints (test)",
+      "description": "Raw answers for inverter status and the lifetime energy counter. Costs 2 credits.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Site",
+          "description": "Only needed with more than one site."
+        }
+      }
     }
   }
 }

@@ -788,6 +788,22 @@ class SolarEdgeCoordinator(DataUpdateCoordinator[SiteState]):
 
     # ------------------------------------------------------------------ export
 
+    async def async_probe(self) -> dict[str, Any]:
+        """Test only: raw answers of two endpoints not used yet (one credit each)."""
+        now = dt_util.utcnow()
+        midnight = self.local_midnight(self.today())
+        result: dict[str, Any] = {}
+        for name, call in (
+            ("inverter_status", self.client.inverter_status(self.site_id, midnight, now)),
+            ("lifetime_energy", self.client.lifetime_energy(self.site_id)),
+        ):
+            try:
+                result[name] = await call
+            except (SolarEdgeError, ConfigEntryAuthFailed) as err:
+                result[name] = {"error": str(err), "status": getattr(err, "status", None)}
+        await self.async_sync_credits()
+        return result
+
     async def async_export_energy(
         self, start: date, end: date, days_per_call: int
     ) -> dict[str, Any]:

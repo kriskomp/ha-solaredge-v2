@@ -74,6 +74,16 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
             call.data[ATTR_DAYS_PER_CALL],
         )
 
+    async def probe(call: ServiceCall) -> ServiceResponse:
+        return await _coordinator(call).async_probe()
+
+    hass.services.async_register(
+        DOMAIN,
+        "probe_endpoints",
+        probe,
+        schema=vol.Schema({vol.Optional(ATTR_CONFIG_ENTRY_ID): cv.string}),
+        supports_response=SupportsResponse.ONLY,
+    )
     hass.services.async_register(
         DOMAIN,
         SERVICE_SET_CREDITS,

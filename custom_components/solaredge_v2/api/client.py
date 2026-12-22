@@ -106,6 +106,17 @@ class SolarEdgeClient:
         """GET /accounts/credits: account balance for the cycle, costs no credits."""
         return await self.request("/accounts/credits", free=True)
 
+    async def inverter_status(self, site_id: int | str, start: datetime, end: datetime) -> Any:
+        """GET /sites/{id}/inverters/status: mode, power limit, temperature."""
+        return await self.request(
+            f"/sites/{site_id}/inverters/status",
+            [("resolution", "QUARTER_HOUR"), *window(start, end)],
+        )
+
+    async def lifetime_energy(self, site_id: int | str) -> Any:
+        """GET /sites/{id}/lifetime-energy: the onboard cumulative counter."""
+        return await self.request(f"/sites/{site_id}/lifetime-energy")
+
     async def site(self, site_id: int | str) -> Any:
         """GET /sites/{id}."""
         return await self.request(f"/sites/{site_id}")

@@ -44,7 +44,6 @@ from .api import (
     SolarEdgeError,
     SolarEdgeOAuthError,
     SolarEdgeRateLimitError,
-    SolarEdgeResponseError,
     TokenSet,
     parse_telemetry,
     refresh_tokens,
@@ -53,6 +52,7 @@ from .api.models import to_watt_hours
 from .budget import (
     MODE_ADAPTIVE,
     MODE_FIXED,
+    Balance,
     Ledger,
     adaptive_interval,
     cycle_bounds,
@@ -87,6 +87,7 @@ from .const import (
     ISSUE_BILLING_DAY,
     ISSUE_CONSENT,
     ISSUE_CREDITS,
+    ISSUE_DEPLETION,
     LOGGER,
     SITE_REFRESH,
     STORAGE_VERSION,
@@ -226,6 +227,8 @@ class SolarEdgeCoordinator(DataUpdateCoordinator[SiteState]):
         )
         self.state = SiteState()
         self.ledger = Ledger(cycle_start=date.today())
+        self.balance: Balance | None = None
+        self._synced = False  # the balance on screen is from the last try
         self.interval_minutes: float | None = None
         self.next_poll: datetime | None = None
         self._unsub_poll: CALLBACK_TYPE | None = None
@@ -245,12 +248,25 @@ class SolarEdgeCoordinator(DataUpdateCoordinator[SiteState]):
             else:
                 if candidate.issued_at > self._token.issued_at:
                     self._token = candidate
+        if stored_balance := raw.get("balance"):
+            try:
+                self.balance = Balance.from_dict(stored_balance)
+            except (KeyError, TypeError, ValueError) as err:
+                LOGGER.warning("Ignoring the cached credit balance: %s", err)
         today = self.today()
         try:
-            self.ledger = Ledger.from_dict(raw.get("ledger"), today, self.options.billing_day)
+            data = raw.get("ledger")
+            if data and self._cycle_running():
+                self.ledger = Ledger(
+                    date.fromisoformat(data["cycle_start"]),
+                    int(data.get("used", 0)),
+                    bool(data.get("exhausted", False)),
+                )
+            else:
+                self.ledger = Ledger.from_dict(data, today, self.billing_day)
         except (KeyError, TypeError, ValueError) as err:
             LOGGER.warning("Credit counter in .storage unreadable (%s); starting from 0", err)
-            self.ledger = Ledger.from_dict(None, today, self.options.billing_day)
+            self.ledger = Ledger.from_dict(None, today, self.billing_day)
         try:
             self.state = SiteState.from_dict(raw.get("state"))
         except (KeyError, TypeError, ValueError, AttributeError) as err:
@@ -274,6 +290,11 @@ class SolarEdgeCoordinator(DataUpdateCoordinator[SiteState]):
         self._check_billing_day()
         self._schedule_midnight()
         self.schedule_next_poll()
+        if self.balance is None:
+            # Free call, in the background so setup never waits for SolarEdge.
+            self.config_entry.async_create_background_task(
+                self.hass, self._async_sync_and_publish(), f"{DOMAIN} credits"
+            )
 
     async def async_shutdown(self) -> None:
         """Cancel timers and save."""
@@ -302,6 +323,7 @@ class SolarEdgeCoordinator(DataUpdateCoordinator[SiteState]):
         return {
             "token": self._token.as_dict(),
             "ledger": self.ledger.as_dict(),
+            "balance": self.balance.as_dict() if self.balance else None,
             "state": self.state.as_dict(),
         }
 
@@ -400,15 +422,102 @@ class SolarEdgeCoordinator(DataUpdateCoordinator[SiteState]):
         self.save_soon()  # a crash mid-poll must not lose the count
         LOGGER.debug("API call %s (credits used: %s)", path, self.ledger.used)
 
+    def _cycle_running(self) -> bool:
+        """SolarEdge told us the cycle and it has not ended yet."""
+        return self.balance is not None and dt_util.utcnow() < self.balance.cycle_end
+
+    def _limit(self, options: Options) -> int:
+        """Credits of the plan. Paid overage is never planned for."""
+        if self.balance and self.balance.allocated is not None:
+            return self.balance.allocated
+        return options.monthly_credits
+
+    @property
+    def credit_limit(self) -> int:
+        """Credits per cycle."""
+        return self._limit(self.options)
+
+    @property
+    def credit_source(self) -> str:
+        """Where the numbers on screen come from."""
+        return "solaredge" if self._synced else "local"
+
+    @property
+    def billing_day(self) -> int:
+        """Day of the month the cycle starts, from SolarEdge when known."""
+        if self.balance:
+            return self.balance.cycle_start.astimezone(self.site_tz).day
+        return self.options.billing_day
+
     @property
     def credits_remaining(self) -> int:
         """Credits left in the cycle."""
-        return max(0, self.options.monthly_credits - self.ledger.used)
+        return max(0, self.credit_limit - self.ledger.used)
+
+    @property
+    def cycle_start(self) -> date:
+        """First day of the current billing cycle."""
+        if self._cycle_running():
+            return self.balance.cycle_start.astimezone(self.site_tz).date()
+        return self.ledger.cycle_start
 
     @property
     def cycle_end(self) -> date:
         """First day of the next billing cycle."""
-        return cycle_bounds(self.today(), self.options.billing_day)[1]
+        if self._cycle_running():
+            return self.balance.cycle_end.astimezone(self.site_tz).date()
+        return cycle_bounds(self.today(), self.billing_day)[1]
+
+    def _roll_cycle(self, today: date) -> bool:
+        """Reset the local counter; SolarEdge's cycle ends at a time, not at midnight."""
+        if self._cycle_running():
+            return False
+        return self.ledger.roll(today, self.billing_day)
+
+    async def async_sync_credits(self) -> None:
+        """Take the balance from SolarEdge (free); keep counting locally if it fails."""
+        try:
+            body = await self.client.account_credits()
+            balance = Balance.from_api(body, dt_util.utcnow())
+        except Exception as err:
+            LOGGER.debug("Credit balance not available, counting locally: %s", err)
+            self._synced = False
+            return
+        self.balance = balance
+        self._synced = True
+        start = balance.cycle_start.astimezone(self.site_tz).date()
+        self.ledger.cycle_start = start
+        self.ledger.used = balance.consumed
+        if balance.allocated is not None:
+            self.ledger.exhausted = balance.consumed >= balance.allocated
+        if not self.ledger.exhausted:
+            ir.async_delete_issue(self.hass, DOMAIN, self._issue(ISSUE_CREDITS))
+        self._check_billing_day()
+        self._check_depletion()
+        self.save_soon()
+
+    async def _async_sync_and_publish(self) -> None:
+        await self.async_sync_credits()
+        self.schedule_next_poll()
+        self.async_update_listeners()
+
+    def _check_depletion(self) -> None:
+        balance = self.balance
+        if balance and balance.depletion and balance.depletion < self.cycle_end:
+            ir.async_create_issue(
+                self.hass,
+                DOMAIN,
+                self._issue(ISSUE_DEPLETION),
+                is_fixable=False,
+                severity=ir.IssueSeverity.WARNING,
+                translation_key=ISSUE_DEPLETION,
+                translation_placeholders={
+                    "date": balance.depletion.strftime("%d.%m.%Y"),
+                    "reset": self.cycle_end.strftime("%d.%m.%Y"),
+                },
+            )
+        else:
+            ir.async_delete_issue(self.hass, DOMAIN, self._issue(ISSUE_DEPLETION))
 
     @property
     def paused(self) -> bool:
@@ -418,9 +527,10 @@ class SolarEdgeCoordinator(DataUpdateCoordinator[SiteState]):
     async def async_set_credits_used(self, used: int) -> None:
         """Correct the local counter from the developer portal."""
         self.ledger.used = max(0, used)
-        if self.ledger.used < self.options.monthly_credits:
+        if self.ledger.used < self.credit_limit:
             self.ledger.exhausted = False
             ir.async_delete_issue(self.hass, DOMAIN, self._issue(ISSUE_CREDITS))
+        self._synced = False
         await self.async_save()
         self.schedule_next_poll()
         self.async_update_listeners()
@@ -443,7 +553,7 @@ class SolarEdgeCoordinator(DataUpdateCoordinator[SiteState]):
         if opts.mode == MODE_ADAPTIVE:
             remaining_today = poll_window(lat, lon, today).remaining_minutes(dt_util.utcnow())
             return adaptive_interval(
-                monthly_credits=opts.monthly_credits,
+                monthly_credits=self._limit(opts),
                 reserve_percent=opts.reserve_percent,
                 used=self.ledger.used,
                 calls_per_poll=opts.calls_per_poll,
@@ -453,7 +563,7 @@ class SolarEdgeCoordinator(DataUpdateCoordinator[SiteState]):
                 min_interval=opts.min_interval,
             )
         return fixed_interval(
-            monthly_credits=opts.monthly_credits,
+            monthly_credits=self._limit(opts),
             reserve_percent=opts.reserve_percent,
             calls_per_poll=opts.calls_per_poll,
             daily_fixed_calls=opts.daily_fixed_calls,
@@ -558,10 +668,11 @@ class SolarEdgeCoordinator(DataUpdateCoordinator[SiteState]):
     async def _handle_midnight(self, _now: datetime) -> None:
         self._unsub_midnight = None
         today = self.today()
-        if self.ledger.roll(today, self.options.billing_day):
+        if self._roll_cycle(today):
             ir.async_delete_issue(self.hass, DOMAIN, self._issue(ISSUE_CREDITS))
         self.state.roll_day(today)
         await self.async_keep_token_alive()
+        await self.async_sync_credits()
         await self.async_save()
         self._check_consent()
         self._schedule_midnight()
@@ -574,8 +685,10 @@ class SolarEdgeCoordinator(DataUpdateCoordinator[SiteState]):
         state = self.state
         now = dt_util.utcnow()
         today = now.astimezone(self.site_tz).date()
-        self.ledger.roll(today, self.options.billing_day)
+        self._roll_cycle(today)
         state.roll_day(today)
+        if self.ledger.exhausted:
+            await self.async_sync_credits()  # free; the plan may have been upgraded
         if self.ledger.exhausted:
             raise UpdateFailed(translation_domain=DOMAIN, translation_key="credits_exhausted")
         state.last_poll = now
@@ -590,7 +703,7 @@ class SolarEdgeCoordinator(DataUpdateCoordinator[SiteState]):
             ) from err
         except SolarEdgeCreditLimitError as err:
             self.ledger.exhausted = True
-            self.ledger.used = max(self.ledger.used, self.options.monthly_credits)
+            self.ledger.used = max(self.ledger.used, self.credit_limit)
             ir.async_create_issue(
                 self.hass,
                 DOMAIN,
@@ -612,6 +725,9 @@ class SolarEdgeCoordinator(DataUpdateCoordinator[SiteState]):
                 translation_placeholders={"error": str(err)},
             ) from err
         finally:
+            # After a refusal the local "exhausted" mark stands until the next look.
+            if not self.ledger.exhausted:
+                await self.async_sync_credits()
             await self.async_save()
         return state
 
@@ -672,23 +788,6 @@ class SolarEdgeCoordinator(DataUpdateCoordinator[SiteState]):
 
     # ------------------------------------------------------------------ export
 
-    async def async_account_credits(self) -> dict[str, Any]:
-        """Test call: the raw SolarEdge balance next to the local counter.
-
-        Errors are returned, not raised: whether Site Access may call this
-        endpoint at all is what the test has to show.
-        """
-        result: dict[str, Any] = {
-            "local": {"used": self.ledger.used, "remaining": self.credits_remaining},
-        }
-        try:
-            result["solaredge"] = await self.client.account_credits()
-        except SolarEdgeResponseError as err:
-            result["error"] = {"status": err.status, "detail": str(err)}
-        except (SolarEdgeError, ConfigEntryAuthFailed) as err:
-            result["error"] = {"status": None, "detail": str(err)}
-        return result
-
     async def async_export_energy(
         self, start: date, end: date, days_per_call: int
     ) -> dict[str, Any]:
@@ -743,7 +842,7 @@ class SolarEdgeCoordinator(DataUpdateCoordinator[SiteState]):
                         self.config_entry.async_start_reauth(self.hass)
                     elif isinstance(err, SolarEdgeCreditLimitError):
                         self.ledger.exhausted = True
-                        self.ledger.used = max(self.ledger.used, self.options.monthly_credits)
+                        self.ledger.used = max(self.ledger.used, self.credit_limit)
                     await self.async_save()
                     break
                 series = Series.from_api(body)
@@ -771,6 +870,8 @@ class SolarEdgeCoordinator(DataUpdateCoordinator[SiteState]):
                     },
                 )
                 await self.async_save()
+            if calls and not self.ledger.exhausted:
+                await self.async_sync_credits()
         if errors and not fetched:
             raise HomeAssistantError(errors[0]["error"])
         have = [d for d in wanted if d in days]
@@ -816,7 +917,7 @@ class SolarEdgeCoordinator(DataUpdateCoordinator[SiteState]):
 
     def _check_billing_day(self) -> None:
         """Entries created before the setup asked for it only have a guessed day."""
-        if self.config_entry.options.get(CONF_BILLING_CONFIRMED):
+        if self.balance or self.config_entry.options.get(CONF_BILLING_CONFIRMED):
             ir.async_delete_issue(self.hass, DOMAIN, self._issue(ISSUE_BILLING_DAY))
             return
         ir.async_create_issue(
@@ -862,7 +963,7 @@ def options_preview(
         "calls_per_poll": str(opts.calls_per_poll),
         "daily_fixed": f"{opts.daily_fixed_calls:.1f}",
         "used": str(coordinator.ledger.used),
-        "limit": str(opts.monthly_credits),
+        "limit": str(coordinator._limit(opts)),
         "projected": str(projected) if projected is not None else "-",
     }
 

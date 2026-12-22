@@ -46,6 +46,7 @@ SITE_REFRESH: Final = timedelta(days=7)
 POWER_STALE: Final = timedelta(minutes=60)
 
 ISSUE_CREDITS: Final = "credits_exhausted"
+ISSUE_DEPLETION: Final = "credits_depletion"
 ISSUE_CONSENT: Final = "consent_expiring"
 ISSUE_MIGRATED: Final = "core_migrated"
 ISSUE_BILLING_DAY: Final = "billing_day_unconfirmed"
@@ -53,7 +54,6 @@ ISSUE_BILLING_DAY: Final = "billing_day_unconfirmed"
 SERVICE_SET_CREDITS: Final = "set_credits_used"
 SERVICE_REFRESH: Final = "refresh"
 SERVICE_EXPORT_ENERGY: Final = "export_energy"
-SERVICE_GET_CREDITS: Final = "get_account_credits"
 ATTR_CONFIG_ENTRY_ID: Final = "config_entry_id"
 ATTR_USED: Final = "used"
 ATTR_START_DATE: Final = "start_date"

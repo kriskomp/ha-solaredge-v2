@@ -35,6 +35,7 @@ async def async_get_config_entry_diagnostics(
         "entry": async_redact_data(dict(entry.data), TO_REDACT),
         "options": dict(entry.options),
         "ledger": coordinator.ledger.as_dict(),
+        "balance": coordinator.balance.as_dict() if coordinator.balance else None,
         "interval_minutes": coordinator.interval_minutes,
         "next_poll": coordinator.next_poll.isoformat() if coordinator.next_poll else None,
         "paused": coordinator.paused,

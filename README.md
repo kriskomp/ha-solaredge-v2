@@ -15,9 +15,9 @@ The integration is built for the **free plan (2,000 credits a month)**:
 - **One credit per poll.** One call for the inverter telemetry (15-minute steps since midnight)
   returns power, today's energy, the day's peak, and voltage, current and frequency.
 - **Polls only in daylight**, from sunrise to sunset, plus one final read after sunset.
-- **Its own credit counter**, because the API does not report monthly usage. The billing cycle
-  starts on a day of the month you choose, and you can correct the counter with the number shown
-  in the developer portal.
+- **Credit balance from SolarEdge** (`GET /accounts/credits`, free), read after every poll:
+  used and remaining credits, billing cycle and projected run-out day. It also covers calls made
+  outside Home Assistant. If it cannot be read, the integration counts its own calls.
 - **Restarting Home Assistant costs no credits.** The state is saved in `.storage`. After a
   restart the sensors show their last values right away, and the next poll happens at
   `last poll + interval`.
@@ -47,7 +47,7 @@ available in English and Polish and follows the language set in your Home Assist
 | Open alerts | 1 credit/day | option |
 | Consumption / import / export / self-consumption today | +1 credit per poll | option, only for sites with a meter |
 | Battery | +1 credit per poll | option, experimental |
-| Diagnostics: credits used, remaining and projected, poll interval, next poll, data as of, consent expiry | 0 | |
+| Diagnostics: credits used, remaining, projected and run-out day, poll interval, next poll, data as of, consent expiry | 0 | |
 
 The more "per poll" sensor groups you enable, the less often the integration can poll. Before
 saving the options, the integration shows the resulting interval.
@@ -102,7 +102,8 @@ At <https://developer.solaredge.com> (sign in with your mySolarEdge account):
    .env*).
 
 On the *Dashboard* page, check the **Subscription start date**. Its day of the month is the day
-the credits reset. The API does not report it, so the setup asks for it (step 3).
+the credits reset. The integration reads the cycle from the API; the day asked for in the setup
+(step 3) is only used when that fails.
 
 The cycle runs from that day to the same day of the next month, so its length follows the
 calendar (28 to 31 days). If the day does not exist in a shorter month (29, 30 or 31), the cycle
@@ -177,11 +178,9 @@ outside the schedule, use the `solaredge_v2.refresh` action.
 
 ## Actions
 
-- `solaredge_v2.set_credits_used`: sets the local counter to the number shown in the portal
-  (*Dashboard → Credit cycle*).
+- `solaredge_v2.set_credits_used`: fallback only; sets the local counter to the number shown in
+  the portal (*Dashboard → Credit cycle*). The next successful balance read overwrites it.
 - `solaredge_v2.refresh`: polls immediately (spends credits).
-- `solaredge_v2.get_account_credits` (test): the account credit balance as SolarEdge reports it
-  (free call), next to the local counter.
 - `solaredge_v2.export_energy`: fetches the **daily energy** (Wh) from the API for
   `start_date`..`end_date` into ONE file, `/config/solaredge_v2_export.json`. The file is read
   first and only the days missing from it are requested (one call = one credit per
@@ -196,7 +195,8 @@ outside the schedule, use the `solaredge_v2.refresh` action.
 Each site has its own private file `/config/.storage/solaredge_v2.<entry_id>` holding:
 
 - **token**: the current access/refresh token pair, saved immediately after every rotation;
-- **credit counter**: cycle start, credits used and whether the limit is exhausted;
+- **credit counter**: cycle start, credits used and whether the limit is exhausted, plus the
+  last balance from SolarEdge;
 - **readings**: site and inverter data, today's power, energy, peak and V/I/f, the month, year
   and previous-years baselines, alerts and the time of the last poll.
 

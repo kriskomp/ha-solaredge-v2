@@ -10,15 +10,25 @@ angielsku, niżej po polsku.
 
 ## 2026.12.22.1
 
-- New action **`solaredge_v2.get_account_credits`** (test): calls `GET /accounts/credits`
-  (API 2.3, costs no credits) and returns the raw answer, or the HTTP error, next to the local
-  counter. Sensors and polling are unchanged.
+- The credit counter now shows **SolarEdge's own balance** (`GET /accounts/credits`, API 2.3,
+  free), read after every poll: used, remaining, limit and billing cycle. The billing day no
+  longer has to be entered or confirmed. When the balance cannot be read, the local counter
+  takes over (attribute `source`).
+- New sensor **API credits run out on** (SolarEdge's projection) and a repair notice when that
+  day falls before the reset.
+- Paid overage is never planned for: the limit is the plan's allocation.
+- CI: `habluetooth` pinned, a newer release broke the test harness.
 
 ### Polski
 
-- Nowa akcja **`solaredge_v2.get_account_credits`** (testowa): wywołuje `GET /accounts/credits`
-  (API 2.3, nie kosztuje kredytów) i zwraca surową odpowiedź albo błąd HTTP obok licznika
-  lokalnego. Sensory i odpytywanie bez zmian.
+- Licznik kredytów pokazuje teraz **saldo z SolarEdge** (`GET /accounts/credits`, API 2.3,
+  darmowe), pobierane po każdym odczycie: wykorzystane, pozostałe, limit i cykl rozliczeniowy.
+  Dnia cyklu nie trzeba już wpisywać ani potwierdzać. Gdy salda nie da się pobrać, liczy licznik
+  lokalny (atrybut `source`).
+- Nowy sensor **Przewidywane wyczerpanie kredytów API** (prognoza SolarEdge) i powiadomienie,
+  gdy ten dzień wypada przed resetem.
+- Płatne przekroczenie limitu nigdy nie jest planowane: limitem jest pula z planu.
+- CI: przypięty `habluetooth`, nowsze wydanie psuło testy.
 
 ## 2026.11.17.1
 

@@ -190,6 +190,9 @@
       },
       "inverter_energy_today": {
         "name": "Energy today"
+      },
+      "credits_depletion": {
+        "name": "API credits run out on"
       }
     }
   },
@@ -248,6 +251,10 @@
           "entry_not_found": "The integration entry no longer exists."
         }
       }
+    },
+    "credits_depletion": {
+      "title": "SolarEdge API credits may run out early",
+      "description": "At the current pace SolarEdge expects the credits to run out on {date}, before they reset on {reset}. In adaptive mode the integration polls less often by itself; otherwise turn off sensor groups or raise the reserve."
     }
   },
   "services": {
@@ -294,16 +301,6 @@
         "days_per_call": {
           "name": "Days per call",
           "description": "Days requested in one API call (default and maximum 31, the API limit for DAY resolution)."
-        }
-      }
-    },
-    "get_account_credits": {
-      "name": "Check account credits (test)",
-      "description": "Ask SolarEdge for the credit balance of the account (costs no credits) and show the raw answer next to the local counter.",
-      "fields": {
-        "config_entry_id": {
-          "name": "Site",
-          "description": "Only needed with more than one site."
         }
       }
     }

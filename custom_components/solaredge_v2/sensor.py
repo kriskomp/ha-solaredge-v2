@@ -274,8 +274,11 @@ SITE_SENSORS: tuple[SiteSensorDescription, ...] = (
         state_class=SensorStateClass.MEASUREMENT,
         value_fn=lambda c: c.ledger.used,
         attrs_fn=lambda c: {
-            "limit": c.options.monthly_credits,
-            "cycle_start": c.ledger.cycle_start.isoformat(),
+            "limit": c.credit_limit,
+            "cycle_start": c.cycle_start.isoformat(),
+            "source": c.credit_source,
+            "plan": c.balance.tier if c.balance else None,
+            "balance_read": c.balance.fetched.isoformat() if c.balance else None,
         },
     ),
     SiteSensorDescription(
@@ -297,6 +300,16 @@ SITE_SENSORS: tuple[SiteSensorDescription, ...] = (
         entity_category=EntityCategory.DIAGNOSTIC,
         device_class=SensorDeviceClass.DATE,
         value_fn=lambda c: c.cycle_end,
+        attrs_fn=lambda c: {
+            "reset_at": c.balance.cycle_end.isoformat() if c.balance else None
+        },
+    ),
+    SiteSensorDescription(
+        key="credits_depletion",
+        translation_key="credits_depletion",
+        entity_category=EntityCategory.DIAGNOSTIC,
+        device_class=SensorDeviceClass.DATE,
+        value_fn=lambda c: c.balance.depletion if c.balance else None,
     ),
     SiteSensorDescription(
         key="poll_interval",

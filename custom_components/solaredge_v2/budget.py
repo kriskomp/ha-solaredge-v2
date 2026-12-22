@@ -1,16 +1,15 @@
 """Monthly credit budget: billing cycle, local counter and poll interval planning.
 
-The API exposes no monthly usage counter (only a per-minute one), so the
-integration counts the calls it makes itself and can be corrected with the
-``solaredge_v2.set_credits_used`` action from the number the developer portal
-shows.
+``GET /accounts/credits`` (API 2.3, free) is the source of truth. The local
+counter stays as the fallback for when it cannot be read; it can be corrected
+with the ``solaredge_v2.set_credits_used`` action.
 """
 
 from __future__ import annotations
 
 import calendar
 from dataclasses import dataclass
-from datetime import date
+from datetime import date, datetime
 
 MODE_FIXED = "fixed"
 MODE_ADAPTIVE = "adaptive"
@@ -36,6 +35,55 @@ def cycle_bounds(today: date, billing_day: int) -> tuple[date, date]:
         start = _billing_date(y, m, billing_day)
     y, m = _add_month(start.year, start.month, 1)
     return start, _billing_date(y, m, billing_day)
+
+
+@dataclass(frozen=True, slots=True)
+class Balance:
+    """The account's credit balance as SolarEdge last reported it."""
+
+    consumed: int
+    allocated: int | None  # None: contract without a credit cap
+    cycle_start: datetime
+    cycle_end: datetime
+    tier: str
+    depletion: date | None
+    fetched: datetime
+
+    @classmethod
+    def from_api(cls, body: dict, fetched: datetime) -> Balance:
+        """Parse the API answer; raises on anything unexpected."""
+        allocated = body.get("allocated")
+        depletion = body.get("projectedDepletionDate")
+        start = datetime.fromisoformat(body["cycleStart"])
+        end = datetime.fromisoformat(body["cycleEnd"])
+        if start.tzinfo is None or end.tzinfo is None:
+            raise ValueError("cycle without a time zone")
+        return cls(
+            consumed=int(body["consumed"]),
+            allocated=None if allocated is None else int(allocated),
+            cycle_start=start,
+            cycle_end=end,
+            tier=str(body.get("tier", "")),
+            depletion=date.fromisoformat(depletion) if depletion else None,
+            fetched=fetched,
+        )
+
+    def as_dict(self) -> dict:
+        """Serialize for storage, with the API's own keys."""
+        return {
+            "consumed": self.consumed,
+            "allocated": self.allocated,
+            "cycleStart": self.cycle_start.isoformat(),
+            "cycleEnd": self.cycle_end.isoformat(),
+            "tier": self.tier,
+            "projectedDepletionDate": self.depletion.isoformat() if self.depletion else None,
+            "fetched": self.fetched.isoformat(),
+        }
+
+    @classmethod
+    def from_dict(cls, data: dict) -> Balance:
+        """Restore from storage."""
+        return cls.from_api(data, datetime.fromisoformat(data["fetched"]))
 
 
 @dataclass(slots=True)

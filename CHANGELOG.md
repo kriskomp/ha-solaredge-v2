@@ -16,6 +16,7 @@ angielsku, niżej po polsku.
   takes over (attribute `source`).
 - New sensor **API credits run out on** (SolarEdge's projection) and a repair notice when that
   day falls before the reset.
+- Options no longer ask for the monthly limit and billing day while SolarEdge reports them.
 - Paid overage is never planned for: the limit is the plan's allocation.
 - CI: `habluetooth` pinned, a newer release broke the test harness.
 - New options, both off by default: **inverter status** (mode, temperature, power limit; once
@@ -30,6 +31,7 @@ angielsku, niżej po polsku.
   lokalny (atrybut `source`).
 - Nowy sensor **Przewidywane wyczerpanie kredytów API** (prognoza SolarEdge) i powiadomienie,
   gdy ten dzień wypada przed resetem.
+- Opcje nie pytają o miesięczny limit i dzień cyklu, gdy podaje je SolarEdge.
 - Płatne przekroczenie limitu nigdy nie jest planowane: limitem jest pula z planu.
 - CI: przypięty `habluetooth`, nowsze wydanie psuło testy.
 - Nowe opcje, domyślnie wyłączone: **stan falownika** (tryb, temperatura, limit mocy; raz na

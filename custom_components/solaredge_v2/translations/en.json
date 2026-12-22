@@ -78,7 +78,7 @@
     "step": {
       "init": {
         "title": "Polling and sensors",
-        "description": "Credits used this cycle: **{used} / {limit}**. Each daytime poll costs **{calls_per_poll}** credit(s), plus about **{daily_fixed}** credit(s) a day for daily data.\n\nWith the current settings: fixed mode polls every **{fixed} min**, adaptive mode would poll every **{adaptive} min** right now. Projected use at the end of the cycle: **{projected}**.\n\nThe more groups you enable, the less often the integration can poll within the same limit.",
+        "description": "Credits used this cycle: **{used} / {limit}**. Each daytime poll costs **{calls_per_poll}** credit(s), plus about **{daily_fixed}** credit(s) a day for daily data.\n\nWith the current settings: fixed mode polls every **{fixed} min**, adaptive mode would poll every **{adaptive} min** right now. Projected use at the end of the cycle: **{projected}**.\n\nThe more groups you enable, the less often the integration can poll within the same limit.\n\n{api_info}",
         "data": {
           "poll_mode": "Polling mode",
           "totals": "Energy this month / this year / lifetime (1 credit a day)",

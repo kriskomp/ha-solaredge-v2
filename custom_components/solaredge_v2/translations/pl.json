@@ -78,7 +78,7 @@
     "step": {
       "init": {
         "title": "Odpytywanie i sensory",
-        "description": "Wykorzystane kredyty w tym cyklu: **{used} / {limit}**. Jeden odczyt w ciągu dnia kosztuje **{calls_per_poll}** kredyt(y), dane dobowe ok. **{daily_fixed}** kredytu dziennie.\n\nPrzy obecnych ustawieniach: tryb stały - odczyt co **{fixed} min**, tryb adaptacyjny - teraz co **{adaptive} min**. Prognoza zużycia na koniec cyklu: **{projected}**.\n\nIm więcej grup włączysz, tym rzadziej integracja może odczytywać dane w tym samym limicie.",
+        "description": "Wykorzystane kredyty w tym cyklu: **{used} / {limit}**. Jeden odczyt w ciągu dnia kosztuje **{calls_per_poll}** kredyt(y), dane dobowe ok. **{daily_fixed}** kredytu dziennie.\n\nPrzy obecnych ustawieniach: tryb stały - odczyt co **{fixed} min**, tryb adaptacyjny - teraz co **{adaptive} min**. Prognoza zużycia na koniec cyklu: **{projected}**.\n\nIm więcej grup włączysz, tym rzadziej integracja może odczytywać dane w tym samym limicie.\n\n{api_info}",
         "data": {
           "poll_mode": "Tryb odpytywania",
           "totals": "Energia w tym miesiącu / roku / całkowita (1 kredyt dziennie)",

@@ -169,7 +169,8 @@ one-time notification in *Settings → Repairs* with a field to confirm the day.
 ### 4. Options
 
 *Configure* on the integration: polling mode, sensor groups, monthly limit, billing day, reserve
-and minimum interval. After you submit the form, the integration shows how often it will poll
+and minimum interval. The monthly limit and billing day are shown only while SolarEdge does
+not report them. After you submit the form, the integration shows how often it will poll
 with the new settings.
 
 ## Polling on demand

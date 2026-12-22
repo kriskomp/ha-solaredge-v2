@@ -165,7 +165,7 @@ powiadomienie w *Ustawienia → Naprawy* z polem do potwierdzenia dnia.
 
 ### 4. Opcje
 
-*Konfiguruj* na integracji: tryb pracy, grupy sensorów, limit miesięczny, dzień resetu cyklu,
+*Konfiguruj* na integracji: tryb pracy, grupy sensorów, limit miesięczny i dzień resetu cyklu (tylko gdy nie podaje ich SolarEdge),
 rezerwa i minimalny interwał. Po zatwierdzeniu formularza integracja pokazuje, jak często
 będzie odczytywać dane przy nowych ustawieniach.
 

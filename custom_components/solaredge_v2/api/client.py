@@ -107,7 +107,7 @@ class SolarEdgeClient:
         return await self.request("/accounts/credits", free=True)
 
     async def inverter_status(self, site_id: int | str, start: datetime, end: datetime) -> Any:
-        """GET /sites/{id}/inverters/status: mode, power limit, temperature."""
+        """GET /sites/{id}/inverters/status; at most 12 h at QUARTER_HOUR."""
         return await self.request(
             f"/sites/{site_id}/inverters/status",
             [("resolution", "QUARTER_HOUR"), *window(start, end)],

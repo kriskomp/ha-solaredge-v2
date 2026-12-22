@@ -794,7 +794,9 @@ class SolarEdgeCoordinator(DataUpdateCoordinator[SiteState]):
         midnight = self.local_midnight(self.today())
         result: dict[str, Any] = {}
         for name, call in (
-            ("inverter_status", self.client.inverter_status(self.site_id, midnight, now)),
+            ("inverter_status", self.client.inverter_status(
+                self.site_id, max(midnight, now - timedelta(hours=12)), now
+            )),
             ("lifetime_energy", self.client.lifetime_energy(self.site_id)),
         ):
             try:

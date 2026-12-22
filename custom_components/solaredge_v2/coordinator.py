@@ -65,6 +65,8 @@ from .const import (
     CONF_BILLING_DAY,
     CONF_GRANTED_AT,
     CONF_INITIAL,
+    CONF_INVERTER_STATUS,
+    CONF_LIFETIME_COUNTER,
     CONF_MIN_INTERVAL,
     CONF_MONTHLY_CREDITS,
     CONF_OVERVIEW,
@@ -90,13 +92,18 @@ from .const import (
     ISSUE_DEPLETION,
     LOGGER,
     SITE_REFRESH,
+    STATUS_HOURLY,
+    STATUS_OFF,
+    STATUS_POLL,
     STORAGE_VERSION,
     TOKEN_KEEPALIVE,
 )
 from .solar import longest_window_minutes, poll_window
-from .state import SiteState, summarize_inverters
+from .state import SiteState, merge_status, summarize_inverters
 
 ACCESS_TOKEN_MARGIN = 300  # seconds
+STATUS_EVERY = timedelta(minutes=55)  # "hourly", with room for timer jitter
+STATUS_WINDOW = timedelta(hours=3)
 FINAL_POLL_SLACK = timedelta(minutes=5)
 MIN_DELAY = timedelta(seconds=5)
 
@@ -114,6 +121,8 @@ class Options:
     alerts: bool
     overview: bool
     storage: bool
+    inverter_status: str
+    lifetime_counter: bool
 
     @classmethod
     def from_mapping(cls, options: dict[str, Any], default_billing_day: int) -> Options:
@@ -128,18 +137,27 @@ class Options:
             alerts=bool(options.get(CONF_ALERTS, False)),
             overview=bool(options.get(CONF_OVERVIEW, False)),
             storage=bool(options.get(CONF_STORAGE, False)),
+            inverter_status=options.get(CONF_INVERTER_STATUS, STATUS_OFF),
+            lifetime_counter=bool(options.get(CONF_LIFETIME_COUNTER, False)),
         )
 
     @property
     def calls_per_poll(self) -> int:
         """Credits one daytime poll costs."""
-        return 1 + int(self.overview) + int(self.storage)
+        return (
+            1
+            + int(self.overview)
+            + int(self.storage)
+            + int(self.inverter_status == STATUS_POLL)
+        )
 
     @property
     def daily_fixed_calls(self) -> float:
         """Credits spent once a day or less, averaged per day."""
         # site + devices once a week, previous-years sum once a year
-        return int(self.totals) + int(self.alerts) + 2 / 7 + 1 / 365
+        return (
+            int(self.totals) + int(self.alerts) + int(self.lifetime_counter) + 2 / 7 + 1 / 365
+        )
 
 
 def default_billing_day(entry: ConfigEntry) -> int:
@@ -251,6 +269,7 @@ class SolarEdgeCoordinator(DataUpdateCoordinator[SiteState]):
         if stored_balance := raw.get("balance"):
             try:
                 self.balance = Balance.from_dict(stored_balance)
+                self._synced = bool(raw.get("synced", True))
             except (KeyError, TypeError, ValueError) as err:
                 LOGGER.warning("Ignoring the cached credit balance: %s", err)
         today = self.today()
@@ -324,6 +343,7 @@ class SolarEdgeCoordinator(DataUpdateCoordinator[SiteState]):
             "token": self._token.as_dict(),
             "ledger": self.ledger.as_dict(),
             "balance": self.balance.as_dict() if self.balance else None,
+            "synced": self._synced,
             "state": self.state.as_dict(),
         }
 
@@ -543,6 +563,21 @@ class SolarEdgeCoordinator(DataUpdateCoordinator[SiteState]):
             poll_window(lat, lon, today + timedelta(days=i)).minutes for i in range(1, days)
         ]
 
+    def daily_calls(self, options: Options | None = None) -> float:
+        """Credits a day spent besides the polls themselves."""
+        opts = options or self.options
+        calls = opts.daily_fixed_calls
+        if opts.inverter_status == STATUS_HOURLY:
+            lat, lon = self.location
+            today = self.today()
+            minutes = (
+                poll_window(lat, lon, today).minutes
+                if opts.mode == MODE_ADAPTIVE
+                else longest_window_minutes(lat, lon, today.year)
+            )
+            calls += int(minutes // 60) + 1
+        return calls
+
     def compute_interval(self, options: Options | None = None) -> float | None:
         """Minutes between daytime polls; None while paused."""
         opts = options or self.options
@@ -557,7 +592,7 @@ class SolarEdgeCoordinator(DataUpdateCoordinator[SiteState]):
                 reserve_percent=opts.reserve_percent,
                 used=self.ledger.used,
                 calls_per_poll=opts.calls_per_poll,
-                daily_fixed_calls=opts.daily_fixed_calls,
+                daily_fixed_calls=self.daily_calls(opts),
                 remaining_today_minutes=remaining_today,
                 future_window_minutes=self._windows_until_cycle_end(today),
                 min_interval=opts.min_interval,
@@ -566,7 +601,7 @@ class SolarEdgeCoordinator(DataUpdateCoordinator[SiteState]):
             monthly_credits=self._limit(opts),
             reserve_percent=opts.reserve_percent,
             calls_per_poll=opts.calls_per_poll,
-            daily_fixed_calls=opts.daily_fixed_calls,
+            daily_fixed_calls=self.daily_calls(opts),
             longest_window_minutes=longest_window_minutes(lat, lon, today.year),
             min_interval=opts.min_interval,
         )
@@ -583,7 +618,7 @@ class SolarEdgeCoordinator(DataUpdateCoordinator[SiteState]):
             used=self.ledger.used,
             interval=interval,
             calls_per_poll=opts.calls_per_poll,
-            daily_fixed_calls=opts.daily_fixed_calls,
+            daily_fixed_calls=self.daily_calls(opts),
             remaining_today_minutes=poll_window(lat, lon, today).remaining_minutes(
                 dt_util.utcnow()
             ),
@@ -753,6 +788,26 @@ class SolarEdgeCoordinator(DataUpdateCoordinator[SiteState]):
             body = await client.storage_telemetry(site, midnight, now)
             state.storage = body if isinstance(body, dict) else None
 
+        if opts.inverter_status == STATUS_POLL or (
+            opts.inverter_status == STATUS_HOURLY
+            and (not state.status_fetched or now - state.status_fetched >= STATUS_EVERY)
+        ):
+            body = await client.inverter_status(site, max(midnight, now - STATUS_WINDOW), now)
+            state.status = merge_status(state.status, body)
+            state.status_fetched = now
+
+        if opts.lifetime_counter and (
+            not state.counter or state.counter["day"] != today.isoformat()
+        ):
+            body = await client.lifetime_energy(site)
+            wh = to_watt_hours(body.get("energy"), body.get("unit") or "WH")
+            if wh is not None:
+                state.counter = {
+                    "day": today.isoformat(),
+                    "wh": wh,
+                    "today_wh": state.today.energy_wh,
+                }
+
         if opts.totals:
             totals = state.totals
             if totals.needs_baseline(today):
@@ -787,24 +842,6 @@ class SolarEdgeCoordinator(DataUpdateCoordinator[SiteState]):
         state.totals.set_prior_years(total, today)
 
     # ------------------------------------------------------------------ export
-
-    async def async_probe(self) -> dict[str, Any]:
-        """Test only: raw answers of two endpoints not used yet (one credit each)."""
-        now = dt_util.utcnow()
-        midnight = self.local_midnight(self.today())
-        result: dict[str, Any] = {}
-        for name, call in (
-            ("inverter_status", self.client.inverter_status(
-                self.site_id, max(midnight, now - timedelta(hours=12)), now
-            )),
-            ("lifetime_energy", self.client.lifetime_energy(self.site_id)),
-        ):
-            try:
-                result[name] = await call
-            except (SolarEdgeError, ConfigEntryAuthFailed) as err:
-                result[name] = {"error": str(err), "status": getattr(err, "status", None)}
-        await self.async_sync_credits()
-        return result
 
     async def async_export_energy(
         self, start: date, end: date, days_per_call: int
@@ -979,7 +1016,7 @@ def options_preview(
         "fixed": f"{fixed:.0f}" if fixed else "-",
         "adaptive": f"{adaptive:.0f}" if adaptive else "-",
         "calls_per_poll": str(opts.calls_per_poll),
-        "daily_fixed": f"{opts.daily_fixed_calls:.1f}",
+        "daily_fixed": f"{coordinator.daily_calls(opts):.1f}",
         "used": str(coordinator.ledger.used),
         "limit": str(coordinator._limit(opts)),
         "projected": str(projected) if projected is not None else "-",

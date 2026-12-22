@@ -88,7 +88,9 @@
           "monthly_credits": "Miesięczny limit kredytów planu",
           "billing_day": "Dzień miesiąca, w którym zaczyna się cykl kredytów (Dashboard w portalu deweloperskim)",
           "reserve_percent": "Rezerwa niewykorzystywana",
-          "min_interval": "Najkrótszy dozwolony interwał"
+          "min_interval": "Najkrótszy dozwolony interwał",
+          "inverter_status": "Stan falownika: tryb, temperatura, limit mocy (1 kredyt za odczyt)",
+          "lifetime_counter": "Energia całkowita z licznika falownika (1 kredyt dziennie). Może różnić się od sumowanej: włączenie może dać jednorazowy skok w statystykach"
         }
       },
       "confirm": {
@@ -102,6 +104,13 @@
       "options": {
         "fixed": "Stały - jeden interwał przez cały rok, dobrany pod najdłuższy dzień",
         "adaptive": "Adaptacyjny - pozostałe kredyty rozkładane na pozostałe godziny dnia"
+      }
+    },
+    "inverter_status": {
+      "options": {
+        "off": "Wyłączony",
+        "hourly": "Raz na godzinę",
+        "poll": "Przy każdym odczycie"
       }
     }
   },
@@ -193,6 +202,15 @@
       },
       "credits_depletion": {
         "name": "Przewidywane wyczerpanie kredytów API"
+      },
+      "inverter_mode": {
+        "name": "Tryb falownika"
+      },
+      "inverter_temperature": {
+        "name": "Temperatura falownika"
+      },
+      "inverter_power_limit": {
+        "name": "Ograniczenie mocy"
       }
     }
   },
@@ -301,16 +319,6 @@
         "days_per_call": {
           "name": "Dni na wywołanie",
           "description": "Dni pobierane jednym wywołaniem API (domyślnie i maksymalnie 31, limit API dla rozdzielczości DAY)."
-        }
-      }
-    },
-    "probe_endpoints": {
-      "name": "Próba nowych danych (test)",
-      "description": "Surowe odpowiedzi: stan falownika i licznik energii całkowitej. Kosztuje 2 kredyty.",
-      "fields": {
-        "config_entry_id": {
-          "name": "Instalacja",
-          "description": "Potrzebne tylko przy więcej niż jednej instalacji."
         }
       }
     }

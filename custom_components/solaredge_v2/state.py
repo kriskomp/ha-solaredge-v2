@@ -233,6 +233,41 @@ def _day_from_dict(data: dict[str, Any]) -> DayReading:
     )
 
 
+_IDLE_MODES = ("SLEEPING", "OFF")
+
+
+def merge_status(previous: dict[str, dict], body: Any) -> dict[str, dict]:
+    """Latest inverter mode, temperature and power limit from ``/inverters/status``.
+
+    A sleeping inverter reports 0 °C and a 0 % limit, which are not measurements:
+    those samples are skipped and the last real value (with its time) stays.
+    """
+    merged = {serial: dict(values) for serial, values in previous.items()}
+    for serial, metrics in ((body or {}).get("inverters") or {}).items():
+        current = merged.setdefault(serial, {})
+        samples = {
+            name: [
+                (v["timestamp"], v["value"])
+                for v in (metrics.get(name) or {}).get("values", [])
+                if v.get("value") is not None and v.get("timestamp")
+            ]
+            for name in ("inverterMode", "temperature", "powerLimit")
+        }
+        modes = dict(samples["inverterMode"])
+        for name, key in (
+            ("inverterMode", "mode"),
+            ("temperature", "temperature"),
+            ("powerLimit", "power_limit"),
+        ):
+            for stamp, value in reversed(samples[name]):
+                if key != "mode" and modes.get(stamp) in _IDLE_MODES:
+                    continue
+                current[key] = value
+                current[f"{key}_at"] = stamp
+                break
+    return merged
+
+
 @dataclass(slots=True)
 class SiteState:
     """The cached state of one site."""
@@ -248,12 +283,22 @@ class SiteState:
     storage: dict[str, Any] | None = None  # raw storage telemetry (optional group)
     last_poll: datetime | None = None
     last_success: datetime | None = None
+    status: dict[str, dict] = field(default_factory=dict)  # per inverter (optional)
+    status_fetched: datetime | None = None
+    counter: dict[str, Any] | None = None  # lifetime counter: day, wh, today_wh
 
     def roll_day(self, new_day: date) -> bool:
         """Midnight: fold the finished day into the baselines and start a new one."""
         if self.today is None or self.today.day >= new_day:
             return False
         self.totals.roll(self.today.day, self.today.energy_wh, new_day)
+        if self.counter and self.counter["day"] == self.today.day.isoformat():
+            # Add what was produced after the counter was read.
+            self.counter = {
+                "day": new_day.isoformat(),
+                "wh": self.counter["wh"] + max(0.0, self.today.energy_wh - self.counter["today_wh"]),
+                "today_wh": 0.0,
+            }
         self.today = DayReading(day=new_day, energy_wh=0.0, power_w=0.0)
         self.overview = None
         self.storage = None
@@ -277,8 +322,27 @@ class SiteState:
         """This year's production."""
         return self._with_today(self.totals.year_wh, today)
 
-    def lifetime_wh(self, today: date) -> float | None:
-        """Production since installation."""
+    def _counter_wh(self, today: date) -> float | None:
+        if not self.counter:
+            return None
+        produced = 0.0
+        if self.counter["day"] == today.isoformat() and self.today and self.today.day == today:
+            produced = max(0.0, self.today.energy_wh - self.counter["today_wh"])
+        return self.counter["wh"] + produced
+
+    def lifetime_wh(self, today: date, *, use_counter: bool = False) -> float | None:
+        """Production since installation.
+
+        With the onboard counter on, the higher of it and the summed history wins
+        (the counter may not include a replaced inverter).
+        """
+        summed = self._summed_lifetime_wh(today)
+        counter = self._counter_wh(today) if use_counter else None
+        if counter is None:
+            return summed
+        return counter if summed is None else max(counter, summed)
+
+    def _summed_lifetime_wh(self, today: date) -> float | None:
         year = self.year_wh(today)
         if year is None or self.totals.prior_years_wh is None:
             return None
@@ -298,6 +362,9 @@ class SiteState:
             "storage": self.storage,
             "last_poll": _dt(self.last_poll),
             "last_success": _dt(self.last_success),
+            "status": self.status,
+            "status_fetched": _dt(self.status_fetched),
+            "counter": self.counter,
         }
 
     @classmethod
@@ -317,4 +384,7 @@ class SiteState:
             storage=data.get("storage"),
             last_poll=parse_datetime(data.get("last_poll")),
             last_success=parse_datetime(data.get("last_success")),
+            status=data.get("status") or {},
+            status_fetched=parse_datetime(data.get("status_fetched")),
+            counter=data.get("counter"),
         )

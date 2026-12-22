@@ -63,6 +63,8 @@ from .const import (
     CONF_BILLING_DAY,
     CONF_GRANTED_AT,
     CONF_INITIAL,
+    CONF_INVERTER_STATUS,
+    CONF_LIFETIME_COUNTER,
     CONF_MIGRATE_FROM,
     CONF_MIN_INTERVAL,
     CONF_MONTHLY_CREDITS,
@@ -77,6 +79,9 @@ from .const import (
     DOMAIN,
     LOGGER,
     MIN_INTERVAL_FLOOR,
+    STATUS_HOURLY,
+    STATUS_OFF,
+    STATUS_POLL,
 )
 from .coordinator import Options, default_billing_day, options_preview
 from .migrate import core_entry_for_site, migratable_entities
@@ -468,6 +473,18 @@ class SolarEdgeOptionsFlow(OptionsFlow):
                 vol.Required(CONF_ALERTS, default=current.alerts): BooleanSelector(),
                 vol.Required(CONF_OVERVIEW, default=current.overview): BooleanSelector(),
                 vol.Required(CONF_STORAGE, default=current.storage): BooleanSelector(),
+                vol.Required(
+                    CONF_INVERTER_STATUS, default=current.inverter_status
+                ): SelectSelector(
+                    SelectSelectorConfig(
+                        options=[STATUS_OFF, STATUS_HOURLY, STATUS_POLL],
+                        mode=SelectSelectorMode.LIST,
+                        translation_key=CONF_INVERTER_STATUS,
+                    )
+                ),
+                vol.Required(
+                    CONF_LIFETIME_COUNTER, default=current.lifetime_counter
+                ): BooleanSelector(),
                 vol.Required(
                     CONF_MONTHLY_CREDITS, default=current.monthly_credits
                 ): NumberSelector(

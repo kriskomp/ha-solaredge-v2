@@ -32,6 +32,11 @@ CONF_TOTALS: Final = "totals"
 CONF_ALERTS: Final = "alerts"
 CONF_OVERVIEW: Final = "overview"
 CONF_STORAGE: Final = "storage"
+CONF_INVERTER_STATUS: Final = "inverter_status"
+CONF_LIFETIME_COUNTER: Final = "lifetime_counter"
+STATUS_OFF: Final = "off"
+STATUS_HOURLY: Final = "hourly"
+STATUS_POLL: Final = "poll"
 CONF_BILLING_CONFIRMED: Final = "billing_day_confirmed"
 
 DEFAULT_MONTHLY_CREDITS: Final = 2000

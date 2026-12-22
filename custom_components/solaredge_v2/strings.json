@@ -88,7 +88,9 @@
           "monthly_credits": "Monthly credit limit of your plan",
           "billing_day": "Day of month the credit cycle starts (see the developer portal Dashboard)",
           "reserve_percent": "Reserve kept unused",
-          "min_interval": "Shortest allowed interval"
+          "min_interval": "Shortest allowed interval",
+          "inverter_status": "Inverter status: mode, temperature, power limit (1 credit per read)",
+          "lifetime_counter": "Lifetime energy from the onboard counter (1 credit a day). May differ from the summed value: switching it on can add a one-time step to statistics"
         }
       },
       "confirm": {
@@ -102,6 +104,13 @@
       "options": {
         "fixed": "Fixed - one interval all year, sized for the longest day",
         "adaptive": "Adaptive - spread the remaining credits over the remaining daylight"
+      }
+    },
+    "inverter_status": {
+      "options": {
+        "off": "Off",
+        "hourly": "Once an hour",
+        "poll": "With every poll"
       }
     }
   },
@@ -193,6 +202,15 @@
       },
       "credits_depletion": {
         "name": "API credits run out on"
+      },
+      "inverter_mode": {
+        "name": "Inverter mode"
+      },
+      "inverter_temperature": {
+        "name": "Inverter temperature"
+      },
+      "inverter_power_limit": {
+        "name": "Power limit"
       }
     }
   },
@@ -301,16 +319,6 @@
         "days_per_call": {
           "name": "Days per call",
           "description": "Days requested in one API call (default and maximum 31, the API limit for DAY resolution)."
-        }
-      }
-    },
-    "probe_endpoints": {
-      "name": "Probe new endpoints (test)",
-      "description": "Raw answers for inverter status and the lifetime energy counter. Costs 2 credits.",
-      "fields": {
-        "config_entry_id": {
-          "name": "Site",
-          "description": "Only needed with more than one site."
         }
       }
     }

@@ -46,6 +46,8 @@ polsku i po angielsku i przełącza się sam według języka ustawionego w profi
 | Otwarte alerty | 1 kredyt/dobę | opcja |
 | Zużycie / import / eksport / autokonsumpcja dziś | +1 kredyt na odczyt | opcja, tylko instalacje z licznikiem |
 | Magazyn energii | +1 kredyt na odczyt | opcja, eksperymentalne |
+| Tryb, temperatura i limit mocy falownika | 1 kredyt za odczyt | opcja: raz na godzinę albo przy każdym odczycie; gdy falownik śpi, zostaje ostatnia prawdziwa wartość |
+| Energia całkowita z licznika falownika | 1 kredyt/dobę | opcja; zastępuje wartość sumowaną (wyższa z dwóch), może dać jednorazowy skok w statystykach |
 | Diagnostyka: wykorzystane, pozostałe, prognoza i dzień wyczerpania kredytów, interwał, następny odczyt, dane aktualne na, wygaśnięcie zgody | 0 | |
 
 Im więcej grup sensorów płatnych „na odczyt” włączysz, tym rzadziej integracja może odczytywać
@@ -178,7 +180,6 @@ Odczyt poza harmonogramem: akcja `solaredge_v2.refresh`.
 - `solaredge_v2.set_credits_used`: tylko awaryjnie; ustawia lokalny licznik na liczbę z portalu
   (*Dashboard → Credit cycle*). Następny udany odczyt salda ją nadpisze.
 - `solaredge_v2.refresh`: natychmiastowy odczyt (zużywa kredyty).
-- `solaredge_v2.probe_endpoints` (test, 2 kredyty): surowy stan falownika i energia całkowita.
 - `solaredge_v2.export_energy`: pobiera **energię dobową** (Wh) z API dla
   `start_date`..`end_date` do JEDNEGO pliku, `/config/solaredge_v2_export.json`. Plik jest
   czytany najpierw i pobierane są tylko brakujące w nim dni (jedno wywołanie = jeden kredyt na

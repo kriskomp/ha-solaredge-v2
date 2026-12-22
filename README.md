@@ -47,6 +47,8 @@ available in English and Polish and follows the language set in your Home Assist
 | Open alerts | 1 credit/day | option |
 | Consumption / import / export / self-consumption today | +1 credit per poll | option, only for sites with a meter |
 | Battery | +1 credit per poll | option, experimental |
+| Inverter mode, temperature, power limit | 1 credit per read | option: once an hour or every poll; keeps the last real value while the inverter sleeps |
+| Lifetime energy from the onboard counter | 1 credit/day | option; replaces the summed value (the higher of the two), may add a one-time step to statistics |
 | Diagnostics: credits used, remaining, projected and run-out day, poll interval, next poll, data as of, consent expiry | 0 | |
 
 The more "per poll" sensor groups you enable, the less often the integration can poll. Before
@@ -181,7 +183,6 @@ outside the schedule, use the `solaredge_v2.refresh` action.
 - `solaredge_v2.set_credits_used`: fallback only; sets the local counter to the number shown in
   the portal (*Dashboard → Credit cycle*). The next successful balance read overwrites it.
 - `solaredge_v2.refresh`: polls immediately (spends credits).
-- `solaredge_v2.probe_endpoints` (test, 2 credits): raw inverter status and lifetime energy.
 - `solaredge_v2.export_energy`: fetches the **daily energy** (Wh) from the API for
   `start_date`..`end_date` into ONE file, `/config/solaredge_v2_export.json`. The file is read
   first and only the days missing from it are requested (one call = one credit per

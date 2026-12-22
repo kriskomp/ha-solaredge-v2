@@ -47,3 +47,15 @@ def test_options_cost() -> None:
     opts = Options.from_mapping({"inverter_status": "poll", "lifetime_counter": True}, 1)
     assert opts.calls_per_poll == 2
     assert opts.daily_fixed_calls > Options.from_mapping({}, 1).daily_fixed_calls
+
+
+def test_counter_survives_midnight_and_never_drops() -> None:
+    state = SiteState(
+        today=DayReading(day=date(2026, 12, 22), energy_wh=500.0, power_w=0.0),
+        counter={"day": "2026-12-22", "fetched": "2026-12-22", "wh": 1000.0, "today_wh": 100.0},
+    )
+    assert state.counter_wh(date(2026, 12, 22)) == 1400.0
+    state.roll_day(date(2026, 12, 23))
+    assert state.counter_wh(date(2026, 12, 23)) == 1400.0
+    # due for a new read the next day
+    assert state.counter.get("fetched") != "2026-12-23"

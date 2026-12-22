@@ -285,7 +285,7 @@ class SiteState:
     last_success: datetime | None = None
     status: dict[str, dict] = field(default_factory=dict)  # per inverter (optional)
     status_fetched: datetime | None = None
-    counter: dict[str, Any] | None = None  # lifetime counter: day, wh, today_wh
+    counter: dict[str, Any] | None = None  # lifetime counter: day, fetched, wh, today_wh
 
     def roll_day(self, new_day: date) -> bool:
         """Midnight: fold the finished day into the baselines and start a new one."""
@@ -322,7 +322,7 @@ class SiteState:
         """This year's production."""
         return self._with_today(self.totals.year_wh, today)
 
-    def _counter_wh(self, today: date) -> float | None:
+    def counter_wh(self, today: date) -> float | None:
         if not self.counter:
             return None
         produced = 0.0
@@ -337,7 +337,7 @@ class SiteState:
         (the counter may not include a replaced inverter).
         """
         summed = self._summed_lifetime_wh(today)
-        counter = self._counter_wh(today) if use_counter else None
+        counter = self.counter_wh(today) if use_counter else None
         if counter is None:
             return summed
         return counter if summed is None else max(counter, summed)

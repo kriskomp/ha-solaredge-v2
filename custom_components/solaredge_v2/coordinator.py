@@ -796,14 +796,18 @@ class SolarEdgeCoordinator(DataUpdateCoordinator[SiteState]):
             state.status = merge_status(state.status, body)
             state.status_fetched = now
 
+        # Read once a day; "fetched" is not carried over by the midnight roll.
         if opts.lifetime_counter and (
-            not state.counter or state.counter["day"] != today.isoformat()
+            not state.counter or state.counter.get("fetched") != today.isoformat()
         ):
             body = await client.lifetime_energy(site)
             wh = to_watt_hours(body.get("energy"), body.get("unit") or "WH")
             if wh is not None:
+                # A lagging API value must not pull the total backwards.
+                wh = max(wh, state.counter_wh(today) or 0.0)
                 state.counter = {
                     "day": today.isoformat(),
+                    "fetched": today.isoformat(),
                     "wh": wh,
                     "today_wh": state.today.energy_wh,
                 }

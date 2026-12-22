@@ -229,7 +229,7 @@ Rules (the same as in [kriskomp/ha_Pstryk](https://github.com/kriskomp/ha_Pstryk
   `/inverters/telemetry`.
 - `resolution=MONTH` accepts a window of at most 3 years; `YEAR` has no limit.
 - Rate-limit headers: only `x-ratelimit-limit-minute` (10 on the Free plan) and
-  `x-ratelimit-remaining-minute`. There is no monthly counter.
+  `x-ratelimit-remaining-minute`. The monthly balance has its own endpoint since API 2.3 (`/accounts/credits`).
 - `GET /sites` with an OAuth token returns 403 (it works only with a Fleet key).
 - API v2 does not provide optimizer data or live power flow (power flow is a paid plan).
 - With the inverter off, or at night, the 15-minute intervals are `"value": null`. API v1 kept

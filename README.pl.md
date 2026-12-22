@@ -227,7 +227,7 @@ Zasady (te same co w [kriskomp/ha_Pstryk](https://github.com/kriskomp/ha_Pstryk)
   `/inverters/telemetry`.
 - `resolution=MONTH` przyjmuje okno maksymalnie 3 lat, `YEAR` nie ma limitu.
 - Nagłówki limitów: tylko `x-ratelimit-limit-minute` (10 na planie Free) i
-  `x-ratelimit-remaining-minute`. Licznika miesięcznego nie ma.
+  `x-ratelimit-remaining-minute`. Saldo miesięczne ma od API 2.3 osobny adres (`/accounts/credits`).
 - `GET /sites` z tokenem OAuth zwraca 403 (działa tylko z kluczem Fleet).
 - API v2 nie udostępnia danych optymalizatorów ani bieżącego przepływu mocy
   (power flow to plan płatny).

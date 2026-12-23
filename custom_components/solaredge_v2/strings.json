@@ -78,7 +78,7 @@
     "step": {
       "init": {
         "title": "Polling and sensors",
-        "description": "Credits used this cycle: **{used} / {limit}**. Each daytime poll costs **{calls_per_poll}** credit(s), plus about **{daily_fixed}** credit(s) a day for daily data.\n\nWith the current settings: fixed mode polls every **{fixed} min**, adaptive mode would poll every **{adaptive} min** right now. Projected use at the end of the cycle: **{projected}**.\n\nThe more groups you enable, the less often the integration can poll within the same limit.",
+        "description": "Credits used this cycle: **{used} / {limit}**. Each daytime poll costs **{calls_per_poll}** credit(s), plus about **{daily_fixed}** credit(s) a day for daily data.\n\nWith the current settings: fixed mode polls every **{fixed} min**, adaptive mode would poll every **{adaptive} min** right now. Projected use at the end of the cycle: **{projected}**.\n\nThe more groups you enable, the less often the integration can poll within the same limit.\n\n{api_info}",
         "data": {
           "poll_mode": "Polling mode",
           "totals": "Energy this month / this year / lifetime (1 credit a day)",
@@ -88,7 +88,8 @@
           "monthly_credits": "Monthly credit limit of your plan",
           "billing_day": "Day of month the credit cycle starts (see the developer portal Dashboard)",
           "reserve_percent": "Reserve kept unused",
-          "min_interval": "Shortest allowed interval"
+          "min_interval": "Shortest allowed interval",
+          "inverter_status": "Inverter status: mode, temperature, power limit (1 credit per read)"
         }
       },
       "confirm": {
@@ -102,6 +103,13 @@
       "options": {
         "fixed": "Fixed - one interval all year, sized for the longest day",
         "adaptive": "Adaptive - spread the remaining credits over the remaining daylight"
+      }
+    },
+    "inverter_status": {
+      "options": {
+        "off": "Off",
+        "hourly": "Once an hour",
+        "poll": "With every poll"
       }
     }
   },
@@ -190,6 +198,18 @@
       },
       "inverter_energy_today": {
         "name": "Energy today"
+      },
+      "credits_depletion": {
+        "name": "API credits run out on"
+      },
+      "inverter_mode": {
+        "name": "Inverter mode"
+      },
+      "inverter_temperature": {
+        "name": "Inverter temperature"
+      },
+      "inverter_power_limit": {
+        "name": "Power limit"
       }
     }
   },
@@ -248,6 +268,10 @@
           "entry_not_found": "The integration entry no longer exists."
         }
       }
+    },
+    "credits_depletion": {
+      "title": "SolarEdge API credits may run out early",
+      "description": "At the current pace SolarEdge expects the credits to run out on {date}, before they reset on {reset}. In adaptive mode the integration polls less often by itself; otherwise turn off sensor groups or raise the reserve."
     }
   },
   "services": {

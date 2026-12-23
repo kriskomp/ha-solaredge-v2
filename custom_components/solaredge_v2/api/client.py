@@ -69,11 +69,17 @@ class SolarEdgeClient:
         self._timeout = timeout
         self.remaining_minute: int | None = None
 
-    async def request(self, path: str, params: Sequence[tuple[str, str]] | None = None) -> Any:
-        """GET a path and return the decoded JSON body."""
+    async def request(
+        self,
+        path: str,
+        params: Sequence[tuple[str, str]] | None = None,
+        *,
+        free: bool = False,
+    ) -> Any:
+        """GET a path and return the decoded JSON body; ``free`` calls are not counted."""
         token = await self._token_getter()
         headers = {"Accept": "application/json", "Authorization": f"Bearer {token}"}
-        if self._on_send is not None:
+        if self._on_send is not None and not free:
             # Counted before sending: a request that times out may still have
             # reached SolarEdge and cost a credit.
             self._on_send(path)
@@ -95,6 +101,17 @@ class SolarEdgeClient:
             raise SolarEdgeConnectionError(f"Error calling {path}: {err}") from err
         except ValueError as err:
             raise SolarEdgeResponseError(200, f"Invalid JSON from {path}") from err
+
+    async def account_credits(self) -> Any:
+        """GET /accounts/credits: account balance for the cycle, costs no credits."""
+        return await self.request("/accounts/credits", free=True)
+
+    async def inverter_status(self, site_id: int | str, start: datetime, end: datetime) -> Any:
+        """GET /sites/{id}/inverters/status; at most 12 h at QUARTER_HOUR."""
+        return await self.request(
+            f"/sites/{site_id}/inverters/status",
+            [("resolution", "QUARTER_HOUR"), *window(start, end)],
+        )
 
     async def site(self, site_id: int | str) -> Any:
         """GET /sites/{id}."""

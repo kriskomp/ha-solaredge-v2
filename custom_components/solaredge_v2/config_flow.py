@@ -63,6 +63,7 @@ from .const import (
     CONF_BILLING_DAY,
     CONF_GRANTED_AT,
     CONF_INITIAL,
+    CONF_INVERTER_STATUS,
     CONF_MIGRATE_FROM,
     CONF_MIN_INTERVAL,
     CONF_MONTHLY_CREDITS,
@@ -77,8 +78,16 @@ from .const import (
     DOMAIN,
     LOGGER,
     MIN_INTERVAL_FLOOR,
+    STATUS_HOURLY,
+    STATUS_OFF,
+    STATUS_POLL,
 )
-from .coordinator import Options, default_billing_day, options_preview
+from .coordinator import (
+    Options,
+    SolarEdgeCoordinator,
+    default_billing_day,
+    options_preview,
+)
 from .migrate import core_entry_for_site, migratable_entities
 
 CONF_REDIRECT_URL = "redirect_url"
@@ -447,6 +456,18 @@ class SolarEdgeConfigFlow(ConfigFlow, domain=DOMAIN):
         )
 
 
+def _api_info(coordinator: SolarEdgeCoordinator) -> str:
+    """Limit and cycle as SolarEdge reports them (no words, so no translation)."""
+    balance = coordinator.balance
+    if not balance:
+        return ""
+    start, end = (
+        moment.astimezone(coordinator.site_tz).strftime("%d.%m.%Y")
+        for moment in (balance.cycle_start, balance.cycle_end)
+    )
+    return f"SolarEdge API: **{coordinator.credit_limit}**, **{start} → {end}**"
+
+
 class SolarEdgeOptionsFlow(OptionsFlow):
     """Pick sensor groups and the polling mode, then confirm the computed interval."""
 
@@ -455,7 +476,14 @@ class SolarEdgeOptionsFlow(OptionsFlow):
         self._pending: dict[str, Any] = {}
 
     def _schema(self, current: Options) -> vol.Schema:
-        return vol.Schema(
+        """The form; what SolarEdge reports itself is not asked for."""
+        balance = self.config_entry.runtime_data.balance
+        hidden = set()
+        if balance:
+            hidden.add(CONF_BILLING_DAY)
+            if balance.allocated is not None:
+                hidden.add(CONF_MONTHLY_CREDITS)
+        schema = vol.Schema(
             {
                 vol.Required(CONF_POLL_MODE, default=current.mode): SelectSelector(
                     SelectSelectorConfig(
@@ -468,6 +496,15 @@ class SolarEdgeOptionsFlow(OptionsFlow):
                 vol.Required(CONF_ALERTS, default=current.alerts): BooleanSelector(),
                 vol.Required(CONF_OVERVIEW, default=current.overview): BooleanSelector(),
                 vol.Required(CONF_STORAGE, default=current.storage): BooleanSelector(),
+                vol.Required(
+                    CONF_INVERTER_STATUS, default=current.inverter_status
+                ): SelectSelector(
+                    SelectSelectorConfig(
+                        options=[STATUS_OFF, STATUS_HOURLY, STATUS_POLL],
+                        mode=SelectSelectorMode.LIST,
+                        translation_key=CONF_INVERTER_STATUS,
+                    )
+                ),
                 vol.Required(
                     CONF_MONTHLY_CREDITS, default=current.monthly_credits
                 ): NumberSelector(
@@ -494,26 +531,37 @@ class SolarEdgeOptionsFlow(OptionsFlow):
                 ),
             }
         )
+        return vol.Schema(
+            {key: value for key, value in schema.schema.items() if key.schema not in hidden}
+        )
 
     async def async_step_init(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         """The settings form."""
         entry = self.config_entry
         current = Options.from_mapping(dict(entry.options), default_billing_day(entry))
         if user_input is not None:
+            # A hidden field keeps its stored value as the fallback.
             self._pending = {
+                **entry.options,
                 **user_input,
-                CONF_MONTHLY_CREDITS: int(user_input[CONF_MONTHLY_CREDITS]),
-                CONF_BILLING_DAY: int(user_input[CONF_BILLING_DAY]),
-                CONF_BILLING_CONFIRMED: True,
+                CONF_MONTHLY_CREDITS: int(
+                    user_input.get(CONF_MONTHLY_CREDITS, current.monthly_credits)
+                ),
+                CONF_BILLING_DAY: int(user_input.get(CONF_BILLING_DAY, current.billing_day)),
                 CONF_MIN_INTERVAL: int(user_input[CONF_MIN_INTERVAL]),
                 CONF_RESERVE_PERCENT: int(user_input[CONF_RESERVE_PERCENT]),
             }
+            if CONF_BILLING_DAY in user_input:
+                self._pending[CONF_BILLING_CONFIRMED] = True
             return await self.async_step_confirm()
         coordinator = entry.runtime_data
         return self.async_show_form(
             step_id="init",
             data_schema=self._schema(current),
-            description_placeholders=options_preview(coordinator, dict(entry.options)),
+            description_placeholders={
+                **options_preview(coordinator, dict(entry.options)),
+                "api_info": _api_info(coordinator),
+            },
         )
 
     async def async_step_confirm(

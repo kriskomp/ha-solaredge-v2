@@ -233,6 +233,41 @@ def _day_from_dict(data: dict[str, Any]) -> DayReading:
     )
 
 
+_IDLE_MODES = ("SLEEPING", "OFF")
+
+
+def merge_status(previous: dict[str, dict], body: Any) -> dict[str, dict]:
+    """Latest inverter mode, temperature and power limit from ``/inverters/status``.
+
+    A sleeping inverter reports 0 °C and a 0 % limit, which are not measurements:
+    those samples are skipped and the last real value (with its time) stays.
+    """
+    merged = {serial: dict(values) for serial, values in previous.items()}
+    for serial, metrics in ((body or {}).get("inverters") or {}).items():
+        current = merged.setdefault(serial, {})
+        samples = {
+            name: [
+                (v["timestamp"], v["value"])
+                for v in (metrics.get(name) or {}).get("values", [])
+                if v.get("value") is not None and v.get("timestamp")
+            ]
+            for name in ("inverterMode", "temperature", "powerLimit")
+        }
+        modes = dict(samples["inverterMode"])
+        for name, key in (
+            ("inverterMode", "mode"),
+            ("temperature", "temperature"),
+            ("powerLimit", "power_limit"),
+        ):
+            for stamp, value in reversed(samples[name]):
+                if key != "mode" and modes.get(stamp) in _IDLE_MODES:
+                    continue
+                current[key] = value
+                current[f"{key}_at"] = stamp
+                break
+    return merged
+
+
 @dataclass(slots=True)
 class SiteState:
     """The cached state of one site."""
@@ -248,6 +283,8 @@ class SiteState:
     storage: dict[str, Any] | None = None  # raw storage telemetry (optional group)
     last_poll: datetime | None = None
     last_success: datetime | None = None
+    status: dict[str, dict] = field(default_factory=dict)  # per inverter (optional)
+    status_fetched: datetime | None = None
 
     def roll_day(self, new_day: date) -> bool:
         """Midnight: fold the finished day into the baselines and start a new one."""
@@ -298,6 +335,8 @@ class SiteState:
             "storage": self.storage,
             "last_poll": _dt(self.last_poll),
             "last_success": _dt(self.last_success),
+            "status": self.status,
+            "status_fetched": _dt(self.status_fetched),
         }
 
     @classmethod
@@ -317,4 +356,6 @@ class SiteState:
             storage=data.get("storage"),
             last_poll=parse_datetime(data.get("last_poll")),
             last_success=parse_datetime(data.get("last_success")),
+            status=data.get("status") or {},
+            status_fetched=parse_datetime(data.get("status_fetched")),
         )

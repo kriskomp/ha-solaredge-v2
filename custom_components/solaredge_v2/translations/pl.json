@@ -78,7 +78,7 @@
     "step": {
       "init": {
         "title": "Odpytywanie i sensory",
-        "description": "Wykorzystane kredyty w tym cyklu: **{used} / {limit}**. Jeden odczyt w ciągu dnia kosztuje **{calls_per_poll}** kredyt(y), dane dobowe ok. **{daily_fixed}** kredytu dziennie.\n\nPrzy obecnych ustawieniach: tryb stały - odczyt co **{fixed} min**, tryb adaptacyjny - teraz co **{adaptive} min**. Prognoza zużycia na koniec cyklu: **{projected}**.\n\nIm więcej grup włączysz, tym rzadziej integracja może odczytywać dane w tym samym limicie.",
+        "description": "Wykorzystane kredyty w tym cyklu: **{used} / {limit}**. Jeden odczyt w ciągu dnia kosztuje **{calls_per_poll}** kredyt(y), dane dobowe ok. **{daily_fixed}** kredytu dziennie.\n\nPrzy obecnych ustawieniach: tryb stały - odczyt co **{fixed} min**, tryb adaptacyjny - teraz co **{adaptive} min**. Prognoza zużycia na koniec cyklu: **{projected}**.\n\nIm więcej grup włączysz, tym rzadziej integracja może odczytywać dane w tym samym limicie.\n\n{api_info}",
         "data": {
           "poll_mode": "Tryb odpytywania",
           "totals": "Energia w tym miesiącu / roku / całkowita (1 kredyt dziennie)",
@@ -88,7 +88,8 @@
           "monthly_credits": "Miesięczny limit kredytów planu",
           "billing_day": "Dzień miesiąca, w którym zaczyna się cykl kredytów (Dashboard w portalu deweloperskim)",
           "reserve_percent": "Rezerwa niewykorzystywana",
-          "min_interval": "Najkrótszy dozwolony interwał"
+          "min_interval": "Najkrótszy dozwolony interwał",
+          "inverter_status": "Stan falownika: tryb, temperatura, limit mocy (1 kredyt za odczyt)"
         }
       },
       "confirm": {
@@ -102,6 +103,13 @@
       "options": {
         "fixed": "Stały - jeden interwał przez cały rok, dobrany pod najdłuższy dzień",
         "adaptive": "Adaptacyjny - pozostałe kredyty rozkładane na pozostałe godziny dnia"
+      }
+    },
+    "inverter_status": {
+      "options": {
+        "off": "Wyłączony",
+        "hourly": "Raz na godzinę",
+        "poll": "Przy każdym odczycie"
       }
     }
   },
@@ -190,6 +198,18 @@
       },
       "inverter_energy_today": {
         "name": "Energia dziś"
+      },
+      "credits_depletion": {
+        "name": "Przewidywane wyczerpanie kredytów API"
+      },
+      "inverter_mode": {
+        "name": "Tryb falownika"
+      },
+      "inverter_temperature": {
+        "name": "Temperatura falownika"
+      },
+      "inverter_power_limit": {
+        "name": "Ograniczenie mocy"
       }
     }
   },
@@ -248,6 +268,10 @@
           "entry_not_found": "Wpis integracji już nie istnieje."
         }
       }
+    },
+    "credits_depletion": {
+      "title": "Kredyty API SolarEdge mogą skończyć się wcześniej",
+      "description": "Przy obecnym tempie SolarEdge przewiduje wyczerpanie kredytów {date}, przed resetem {reset}. W trybie adaptacyjnym integracja sama zacznie odczytywać rzadziej; w przeciwnym razie wyłącz grupy sensorów albo zwiększ rezerwę."
     }
   },
   "services": {

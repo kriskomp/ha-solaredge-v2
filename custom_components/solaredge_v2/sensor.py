@@ -21,6 +21,7 @@ from homeassistant.const import (
     UnitOfEnergy,
     UnitOfFrequency,
     UnitOfPower,
+    UnitOfTemperature,
     UnitOfTime,
 )
 from homeassistant.core import HomeAssistant, callback
@@ -31,7 +32,7 @@ from homeassistant.helpers.update_coordinator import CoordinatorEntity
 from homeassistant.util import dt as dt_util
 
 from .api import SiteOverview, parse_telemetry
-from .const import DOMAIN, MANUFACTURER, POWER_STALE
+from .const import DOMAIN, MANUFACTURER, POWER_STALE, STATUS_OFF
 from .coordinator import Options, SolarEdgeConfigEntry, SolarEdgeCoordinator
 from .state import InverterReading
 
@@ -274,8 +275,11 @@ SITE_SENSORS: tuple[SiteSensorDescription, ...] = (
         state_class=SensorStateClass.MEASUREMENT,
         value_fn=lambda c: c.ledger.used,
         attrs_fn=lambda c: {
-            "limit": c.options.monthly_credits,
-            "cycle_start": c.ledger.cycle_start.isoformat(),
+            "limit": c.credit_limit,
+            "cycle_start": c.cycle_start.isoformat(),
+            "source": c.credit_source,
+            "plan": c.balance.tier if c.balance else None,
+            "balance_read": c.balance.fetched.isoformat() if c.balance else None,
         },
     ),
     SiteSensorDescription(
@@ -297,6 +301,16 @@ SITE_SENSORS: tuple[SiteSensorDescription, ...] = (
         entity_category=EntityCategory.DIAGNOSTIC,
         device_class=SensorDeviceClass.DATE,
         value_fn=lambda c: c.cycle_end,
+        attrs_fn=lambda c: {
+            "reset_at": c.balance.cycle_end.isoformat() if c.balance else None
+        },
+    ),
+    SiteSensorDescription(
+        key="credits_depletion",
+        translation_key="credits_depletion",
+        entity_category=EntityCategory.DIAGNOSTIC,
+        device_class=SensorDeviceClass.DATE,
+        value_fn=lambda c: c.balance.depletion if c.balance else None,
     ),
     SiteSensorDescription(
         key="poll_interval",
@@ -386,6 +400,26 @@ INVERTER_SENSORS: tuple[InverterSensorDescription, ...] = (
 )
 
 
+STATUS_SENSORS: tuple[SensorEntityDescription, ...] = (
+    SensorEntityDescription(key="mode", translation_key="inverter_mode"),
+    SensorEntityDescription(
+        key="temperature",
+        translation_key="inverter_temperature",
+        native_unit_of_measurement=UnitOfTemperature.CELSIUS,
+        device_class=SensorDeviceClass.TEMPERATURE,
+        state_class=SensorStateClass.MEASUREMENT,
+        suggested_display_precision=1,
+    ),
+    SensorEntityDescription(
+        key="power_limit",
+        translation_key="inverter_power_limit",
+        native_unit_of_measurement=PERCENTAGE,
+        state_class=SensorStateClass.MEASUREMENT,
+        suggested_display_precision=0,
+    ),
+)
+
+
 async def async_setup_entry(
     hass: HomeAssistant,
     entry: SolarEdgeConfigEntry,
@@ -413,6 +447,12 @@ async def async_setup_entry(
             async_add_entities(
                 InverterSensor(coordinator, d, serial) for serial in sorted(new) for d in INVERTER_SENSORS
             )
+            if coordinator.options.inverter_status != STATUS_OFF:
+                async_add_entities(
+                    InverterStatusSensor(coordinator, d, serial)
+                    for serial in sorted(new)
+                    for d in STATUS_SENSORS
+                )
 
     add_inverters()
     entry.async_on_unload(coordinator.async_add_listener(add_inverters))
@@ -521,3 +561,18 @@ class InverterSensor(CoordinatorEntity[SolarEdgeCoordinator], SensorEntity):
             return None
         value = self.entity_description.value_fn(inverter)
         return round(value, 3) if value is not None else None
+
+
+class InverterStatusSensor(InverterSensor):
+    """Mode, temperature or power limit: the last real value, with its time."""
+
+    @property
+    def native_value(self) -> Any:
+        """Value as SolarEdge reported it."""
+        return self.coordinator.state.status.get(self.serial, {}).get(self.entity_description.key)
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        """When the value was measured."""
+        status = self.coordinator.state.status.get(self.serial, {})
+        return {"data_time": status.get(f"{self.entity_description.key}_at")}

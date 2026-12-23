@@ -32,6 +32,10 @@ CONF_TOTALS: Final = "totals"
 CONF_ALERTS: Final = "alerts"
 CONF_OVERVIEW: Final = "overview"
 CONF_STORAGE: Final = "storage"
+CONF_INVERTER_STATUS: Final = "inverter_status"
+STATUS_OFF: Final = "off"
+STATUS_HOURLY: Final = "hourly"
+STATUS_POLL: Final = "poll"
 CONF_BILLING_CONFIRMED: Final = "billing_day_confirmed"
 
 DEFAULT_MONTHLY_CREDITS: Final = 2000
@@ -46,6 +50,7 @@ SITE_REFRESH: Final = timedelta(days=7)
 POWER_STALE: Final = timedelta(minutes=60)
 
 ISSUE_CREDITS: Final = "credits_exhausted"
+ISSUE_DEPLETION: Final = "credits_depletion"
 ISSUE_CONSENT: Final = "consent_expiring"
 ISSUE_MIGRATED: Final = "core_migrated"
 ISSUE_BILLING_DAY: Final = "billing_day_unconfirmed"

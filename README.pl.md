@@ -15,8 +15,10 @@ Integracja jest zaprojektowana pod **darmowy plan (2000 kredytów miesięcznie)*
 - **1 kredyt na odczyt.** Jedno zapytanie o telemetrię falownika (kroki 15-minutowe od północy)
   daje moc, energię dziś, szczyt dnia oraz napięcie, prąd i częstotliwość.
 - **Odczyty tylko w dzień**, od wschodu do zachodu słońca, plus jeden odczyt końcowy po zachodzie.
-- **Własny licznik kredytów**, bo API nie podaje zużycia miesięcznego. Cykl rozliczeniowy liczony
-  jest od wybranego dnia miesiąca, a licznik można skorygować liczbą z portalu.
+- **Saldo kredytów z SolarEdge** (`GET /accounts/credits`, darmowe), pobierane po każdym
+  odczycie: wykorzystane i pozostałe kredyty, cykl rozliczeniowy i przewidywany dzień
+  wyczerpania. Obejmuje też wywołania spoza Home Assistant. Gdy nie da się go pobrać,
+  integracja liczy własne wywołania.
 - **Restart HA nie kosztuje kredytów.** Stan zapisywany jest w `.storage`, sensory po restarcie
   od razu pokazują ostatnie wartości, a następny odczyt odbywa się o `ostatni odczyt + interwał`.
 - **Następca wbudowanej integracji `solaredge`.** Kreator może przejąć jej sensory z tym samym
@@ -44,7 +46,8 @@ polsku i po angielsku i przełącza się sam według języka ustawionego w profi
 | Otwarte alerty | 1 kredyt/dobę | opcja |
 | Zużycie / import / eksport / autokonsumpcja dziś | +1 kredyt na odczyt | opcja, tylko instalacje z licznikiem |
 | Magazyn energii | +1 kredyt na odczyt | opcja, eksperymentalne |
-| Diagnostyka: wykorzystane, pozostałe i prognoza kredytów, interwał, następny odczyt, dane aktualne na, wygaśnięcie zgody | 0 | |
+| Tryb, temperatura i limit mocy falownika | 1 kredyt za odczyt | opcja: raz na godzinę albo przy każdym odczycie; gdy falownik śpi, zostaje ostatnia prawdziwa wartość |
+| Diagnostyka: wykorzystane, pozostałe, prognoza i dzień wyczerpania kredytów, interwał, następny odczyt, dane aktualne na, wygaśnięcie zgody | 0 | |
 
 Im więcej grup sensorów płatnych „na odczyt” włączysz, tym rzadziej integracja może odczytywać
 dane. Przed zapisaniem opcji integracja pokazuje wyliczony interwał.
@@ -98,7 +101,8 @@ Na <https://developer.solaredge.com> (logowanie kontem mySolarEdge):
 4. Zapisz **Client ID** i **Client Secret**. Secret pokazywany jest tylko raz (*Download as .env*).
 
 Na stronie *Dashboard* sprawdź **Subscription start date**. Dzień tej daty to dzień miesiąca,
-w którym resetują się kredyty. API go nie podaje, więc kreator o niego zapyta (krok 3).
+w którym resetują się kredyty. Integracja czyta cykl z API; dzień podany w kreatorze (krok 3)
+służy tylko wtedy, gdy się to nie uda.
 
 Cykl trwa od tego dnia do tego samego dnia następnego miesiąca, więc jego długość wynika
 z kalendarza (od 28 do 31 dni). Jeśli w krótszym miesiącu nie ma takiego dnia (29, 30 lub 31),
@@ -160,8 +164,8 @@ powiadomienie w *Ustawienia → Naprawy* z polem do potwierdzenia dnia.
 
 ### 4. Opcje
 
-*Konfiguruj* na integracji: tryb pracy, grupy sensorów, limit miesięczny, dzień resetu cyklu,
-rezerwa i minimalny interwał. Po zatwierdzeniu formularza integracja pokazuje, jak często
+*Konfiguruj* na integracji: tryb pracy, grupy sensorów, limit miesięczny i dzień
+resetu cyklu (tylko gdy nie podaje ich SolarEdge), rezerwa i minimalny interwał. Po zatwierdzeniu formularza integracja pokazuje, jak często
 będzie odczytywać dane przy nowych ustawieniach.
 
 ## Odświeżanie na żądanie
@@ -172,8 +176,8 @@ Odczyt poza harmonogramem: akcja `solaredge_v2.refresh`.
 
 ## Akcje
 
-- `solaredge_v2.set_credits_used`: ustawia lokalny licznik na liczbę z portalu
-  (*Dashboard → Credit cycle*).
+- `solaredge_v2.set_credits_used`: tylko awaryjnie; ustawia lokalny licznik na liczbę z portalu
+  (*Dashboard → Credit cycle*). Następny udany odczyt salda ją nadpisze.
 - `solaredge_v2.refresh`: natychmiastowy odczyt (zużywa kredyty).
 - `solaredge_v2.export_energy`: pobiera **energię dobową** (Wh) z API dla
   `start_date`..`end_date` do JEDNEGO pliku, `/config/solaredge_v2_export.json`. Plik jest
@@ -190,7 +194,8 @@ Każda instalacja ma własny, prywatny plik `/config/.storage/solaredge_v2.<entr
 zapisane są:
 
 - **token**: aktualna para access/refresh token, zapisywana natychmiast po każdej rotacji;
-- **licznik kredytów**: początek cyklu, wykorzystane kredyty i informacja, czy limit się wyczerpał;
+- **licznik kredytów**: początek cyklu, wykorzystane kredyty, informacja, czy limit się wyczerpał,
+  i ostatnie saldo z SolarEdge;
 - **odczyty**: dane instalacji i falowników, dzisiejsza moc, energia, szczyt i U/I/f, bazy
   miesiąca, roku i lat poprzednich, alerty oraz czas ostatniego odczytu.
 
@@ -223,7 +228,7 @@ Zasady (te same co w [kriskomp/ha_Pstryk](https://github.com/kriskomp/ha_Pstryk)
   `/inverters/telemetry`.
 - `resolution=MONTH` przyjmuje okno maksymalnie 3 lat, `YEAR` nie ma limitu.
 - Nagłówki limitów: tylko `x-ratelimit-limit-minute` (10 na planie Free) i
-  `x-ratelimit-remaining-minute`. Licznika miesięcznego nie ma.
+  `x-ratelimit-remaining-minute`. Saldo miesięczne ma od API 2.3 osobny adres (`/accounts/credits`).
 - `GET /sites` z tokenem OAuth zwraca 403 (działa tylko z kluczem Fleet).
 - API v2 nie udostępnia danych optymalizatorów ani bieżącego przepływu mocy
   (power flow to plan płatny).

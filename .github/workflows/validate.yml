@@ -1,5 +1,5 @@
-# Catches the class of problem that breaks a HACS install (a manifest or
-# hacs.json HACS cannot parse, a missing required key, a bad domain) before a
+# Catches the class of problem that breaks a Marketplace install (a manifest
+# or hacs.json it cannot parse, a missing required key, a bad domain) before a
 # release is cut. The weekly run catches drift in the validators themselves.
 name: Validate
 

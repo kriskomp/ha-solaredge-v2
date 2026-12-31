@@ -1,6 +1,6 @@
 # Publishes a GitHub Release when the version in manifest.json changes on main.
 # The tag is v<version> and the notes are the matching section of CHANGELOG.md.
-# HACS shows that version and those notes as the update.
+# The Marketplace (formerly HACS) shows that version and those notes as the update.
 name: Release
 
 on:

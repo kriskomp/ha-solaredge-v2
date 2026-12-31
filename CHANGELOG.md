@@ -8,6 +8,28 @@ Numeracja wersji: `RRRR.MM.DD.N`. Wydanie na GitHubie powstaje automatycznie po 
 w `manifest.json` na gałęzi `main`, a jego opis to odpowiednia sekcja tego pliku: najpierw po
 angielsku, niżej po polsku.
 
+## 2026.12.31.1
+
+- **Fixed: no data after 12:00** (`HTTP 400: resolution=QUARTER_HOUR supports a maximum window
+  of 12 hours`). SolarEdge now enforces this limit. Each poll asks for the last 11.5 hours and
+  today's earlier 15-minute values are kept in `.storage` until midnight. Still one credit per
+  poll; a gap (e.g. Home Assistant was off) costs one extra call.
+- A day that was not read to its end no longer leaves a permanent hole in the month, year and
+  lifetime energy: the sums are read again from the API.
+- After the update the sums are read once (2 credits). Energy missed since 29.12.2026 shows up
+  in statistics as a one-time step on the day of the update.
+
+### Polski
+
+- **Poprawka: brak danych po 12:00** (`HTTP 400: resolution=QUARTER_HOUR supports a maximum
+  window of 12 hours`). SolarEdge zaczął egzekwować ten limit. Odczyt pobiera ostatnie 11,5 h,
+  a wcześniejsze dzisiejsze wartości 15-minutowe są w `.storage` do północy. Nadal 1 kredyt na
+  odczyt; luka (np. wyłączony HA) kosztuje jedno dodatkowe zapytanie.
+- Dzień nieodczytany do końca nie zostawia już trwałej dziury w energii miesiąca, roku
+  i całkowitej: sumy są ponownie pobierane z API.
+- Po aktualizacji sumy pobiorą się raz (2 kredyty). Energia pominięta od 29.12.2026 pojawi się
+  w statystykach jako jednorazowy skok w dniu aktualizacji.
+
 ## 2026.12.22.1
 
 - The credit counter now shows **SolarEdge's own balance** (`GET /accounts/credits`, API 2.3,

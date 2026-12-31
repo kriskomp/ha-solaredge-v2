@@ -98,13 +98,21 @@ from .const import (
     TOKEN_KEEPALIVE,
 )
 from .solar import longest_window_minutes, poll_window
-from .state import SiteState, merge_status, summarize_inverters
+from .state import SiteState, merge_quarters, merge_status, summarize_inverters
 
 ACCESS_TOKEN_MARGIN = 300  # seconds
 STATUS_EVERY = timedelta(minutes=55)  # "hourly", with room for timer jitter
 STATUS_WINDOW = timedelta(hours=3)
+TELEMETRY_WINDOW = timedelta(hours=11, minutes=30)  # QUARTER_HOUR: 12 h at most
+TELEMETRY_OVERLAP = timedelta(hours=1)  # late uploads, and light before sunrise
 FINAL_POLL_SLACK = timedelta(minutes=5)
 MIN_DELAY = timedelta(seconds=5)
+
+
+def _quarter(moment: datetime) -> datetime:
+    """The start of the 15-minute slot ``moment`` is in, in UTC."""
+    moment = moment.astimezone(UTC)
+    return moment.replace(minute=moment.minute // 15 * 15, second=0, microsecond=0)
 
 
 @dataclass(frozen=True, slots=True)
@@ -298,7 +306,7 @@ class SolarEdgeCoordinator(DataUpdateCoordinator[SiteState]):
             await self.async_save()
 
         if self.state.today is not None:
-            self.state.roll_day(today)
+            self._roll_day(today)
         self.async_set_updated_data(self.state)
         self._check_consent()
         self._check_billing_day()
@@ -700,7 +708,7 @@ class SolarEdgeCoordinator(DataUpdateCoordinator[SiteState]):
         today = self.today()
         if self._roll_cycle(today):
             ir.async_delete_issue(self.hass, DOMAIN, self._issue(ISSUE_CREDITS))
-        self.state.roll_day(today)
+        self._roll_day(today)
         await self.async_keep_token_alive()
         await self.async_sync_credits()
         await self.async_save()
@@ -716,7 +724,7 @@ class SolarEdgeCoordinator(DataUpdateCoordinator[SiteState]):
         now = dt_util.utcnow()
         today = now.astimezone(self.site_tz).date()
         self._roll_cycle(today)
-        state.roll_day(today)
+        self._roll_day(today)
         if self.ledger.exhausted:
             await self.async_sync_credits()  # free; the plan may have been upgraded
         if self.ledger.exhausted:
@@ -761,6 +769,35 @@ class SolarEdgeCoordinator(DataUpdateCoordinator[SiteState]):
             await self.async_save()
         return state
 
+    def _roll_day(self, today: date) -> None:
+        """Start a new day; a day not read to its end gets its sums from the API."""
+        state = self.state
+        if state.today is None:
+            return
+        end = poll_window(*self.location, state.today.day).end
+        complete = end is None or (
+            state.covered_to is not None and state.covered_to >= end - FINAL_POLL_SLACK
+        )
+        state.roll_day(today, complete=complete)
+
+    def _telemetry_windows(
+        self, state: SiteState, now: datetime, today: date
+    ) -> list[tuple[datetime, datetime]]:
+        """What to request, oldest first: the last hours, preceded by any gap in today's slots.
+
+        Normally one window (one credit). Starts are on a quarter so no slot is cut.
+        """
+        midnight = self.local_midnight(today).astimezone(UTC)
+        recent = max(midnight, _quarter(now - TELEMETRY_WINDOW))
+        since = state.covered_to or poll_window(*self.location, today).start or midnight
+        start = max(midnight, _quarter(since - TELEMETRY_OVERLAP))
+        windows = []
+        while start < recent:
+            end = min(start + TELEMETRY_WINDOW, recent)
+            windows.append((start, end))
+            start = end
+        return [*windows, (recent, now)]
+
     async def _poll(self, state: SiteState, now: datetime, today: date) -> None:
         client = self.client
         site = self.site_id
@@ -773,14 +810,20 @@ class SolarEdgeCoordinator(DataUpdateCoordinator[SiteState]):
             state.devices = devices if isinstance(devices, list) else []
             state.site_fetched = now
 
-        telemetry = await client.inverter_telemetry(site, midnight, now)
-        state.today = summarize_inverters(parse_telemetry(telemetry, "inverters"), today)
+        windows = self._telemetry_windows(state, now, today)
+        for start, end in windows:
+            body = await client.inverter_telemetry(site, start, end)
+            telemetry = parse_telemetry(body, "inverters")
+            merge_quarters(state.quarters, telemetry)
+            state.covered_to = end
+        previous = state.today if state.today and state.today.day == today else None
+        state.today = summarize_inverters(telemetry, today, state.quarters, previous)
 
         if opts.overview:
             body = await client.overview(site)
             state.overview = body if isinstance(body, dict) else None
         if opts.storage:
-            body = await client.storage_telemetry(site, midnight, now)
+            body = await client.storage_telemetry(site, windows[-1][0], now)
             state.storage = body if isinstance(body, dict) else None
 
         if opts.inverter_status == STATUS_POLL or (

@@ -5,7 +5,8 @@ calling the API (no credits spent on restarts or reloads).
 
 Energy totals are built so that only ONE extra call per day is needed:
 
-* today        = sum of the 15-minute inverter energy since local midnight
+* today        = sum of the 15-minute inverter energy since local midnight; the slots
+  are kept until midnight because one call covers at most 12 hours
 * this month   = month baseline (up to last midnight) + today
 * this year    = year baseline (up to last midnight) + today
 * lifetime     = previous years + year baseline + today
@@ -13,7 +14,8 @@ Energy totals are built so that only ONE extra call per day is needed:
 Baselines come from ``/energy?resolution=MONTH`` (1 Jan -> last midnight) once
 a day; previous years from ``resolution=YEAR`` once a year. At midnight the
 finished day is added to the baselines locally so the sensors stay correct
-even before the next API call.
+even before the next API call. A day that was not read to its end is fetched
+again (``resync``).
 """
 
 from __future__ import annotations
@@ -61,37 +63,63 @@ def _latest(series: Series | None) -> tuple[float | None, datetime | None]:
     return None, None
 
 
-def summarize_inverters(telemetry: Telemetry, day: date) -> DayReading:
-    """Turn one QUARTER_HOUR inverter telemetry body into today's figures."""
-    reading = DayReading(day=day)
-    power_by_slot: dict[datetime, float] = {}
-    energy_total = 0.0
+# serial -> slot start (as the API wrote it) -> [power W, energy Wh]
+Quarters = dict[str, dict[str, list[float | None]]]
+
+
+def merge_quarters(quarters: Quarters, telemetry: Telemetry) -> None:
+    """Add 15-minute slots to today's; a newer value replaces the old one, a null never does."""
     for serial, metrics in telemetry.items():
-        inv = InverterReading()
-        power = metrics.get("power")
-        energy = metrics.get("energy")
-        if power is not None:
-            value, at = _latest(power)
-            inv.power_w = to_watts(value, power.unit)
-            inv.at = at
-            for sample in power.samples:
+        slots = quarters.setdefault(serial, {})
+        for index, (metric, convert) in enumerate(
+            (("power", to_watts), ("energy", to_watt_hours))
+        ):
+            series = metrics.get(metric)
+            for sample in series.samples if series else ():
                 if sample.value is None or sample.timestamp is None:
                     continue
-                watts = to_watts(sample.value, power.unit) or 0.0
-                power_by_slot[sample.timestamp] = power_by_slot.get(sample.timestamp, 0.0) + watts
-        if energy is not None:
-            inv.energy_today_wh = energy.total_watt_hours or 0.0
-            energy_total += inv.energy_today_wh
-        for metric, attr in (("voltage", "voltage"), ("current", "current"), ("frequency", "frequency")):
-            value, _ = _latest(metrics.get(metric))
+                slot = slots.setdefault(sample.timestamp.isoformat(), [None, None])
+                slot[index] = convert(sample.value, series.unit)
+
+
+def summarize_inverters(
+    telemetry: Telemetry,
+    day: date,
+    quarters: Quarters | None = None,
+    previous: DayReading | None = None,
+) -> DayReading:
+    """Today's figures from all of today's slots, including those of ``telemetry``.
+
+    ``telemetry`` may cover only the last hours, so voltage, current and frequency fall
+    back to ``previous`` when it has none.
+    """
+    quarters = {} if quarters is None else quarters
+    merge_quarters(quarters, telemetry)
+    reading = DayReading(day=day)
+    power_by_slot: dict[datetime, float] = {}
+    for serial in {**quarters, **telemetry}:
+        metrics = telemetry.get(serial, {})
+        before = previous.inverters.get(serial) if previous else None
+        inv = InverterReading(energy_today_wh=0.0)
+        for stamp, (watts, watt_hours) in quarters.get(serial, {}).items():
+            at = datetime.fromisoformat(stamp)
+            if watts is not None:
+                power_by_slot[at] = power_by_slot.get(at, 0.0) + watts
+                if inv.at is None or at > inv.at:
+                    inv.power_w, inv.at = watts, at
+            inv.energy_today_wh += watt_hours or 0.0
+        for attr in ("voltage", "current", "frequency"):
+            value, _ = _latest(metrics.get(attr))
+            if value is None and before:
+                value = getattr(before, attr)
             setattr(inv, attr, value)
         reading.inverters[serial] = inv
-    reading.energy_wh = energy_total
+        reading.energy_wh += inv.energy_today_wh
     if power_by_slot:
         last = max(power_by_slot)
         reading.power_w = power_by_slot[last]
         reading.power_at = last
-        peak_at = max(power_by_slot, key=lambda k: power_by_slot[k])
+        peak_at = max(power_by_slot, key=lambda k: (power_by_slot[k], -k.timestamp()))
         reading.peak_w = power_by_slot[peak_at]
         reading.peak_at = peak_at
     return reading
@@ -106,10 +134,11 @@ class Totals:
     year_wh: float | None = None
     prior_years_wh: float | None = None
     prior_years_for: int | None = None  # calendar year the prior sum was computed for
+    resync: bool = False  # part of a finished day is missing: ask the API
 
     def needs_baseline(self, today: date) -> bool:
         """True when the month/year baselines must be fetched today."""
-        return self.base_day != today
+        return self.resync or self.base_day != today
 
     def needs_prior_years(self, today: date) -> bool:
         """True when the sum of earlier years must be fetched."""
@@ -129,20 +158,25 @@ class Totals:
         self.month_wh = month
         self.year_wh = year
         self.base_day = today
+        self.resync = False
 
     def set_empty_baseline(self, today: date) -> None:
         """1 January: nothing produced yet this year before midnight."""
         self.month_wh = 0.0
         self.year_wh = 0.0
         self.base_day = today
+        self.resync = False
 
     def set_prior_years(self, total_wh: float, today: date) -> None:
         """Apply the sum of every year before the current one."""
         self.prior_years_wh = total_wh
         self.prior_years_for = today.year
 
-    def roll(self, finished_day: date, finished_wh: float, new_day: date) -> None:
+    def roll(
+        self, finished_day: date, finished_wh: float, new_day: date, *, complete: bool = True
+    ) -> None:
         """Move the baselines past midnight using the finished day's energy."""
+        self.resync = self.resync or not complete
         if self.base_day != finished_day or (new_day - finished_day).days != 1:
             # A gap (HA was off): keep the values but let the next poll resync.
             return
@@ -150,7 +184,7 @@ class Totals:
             if new_day.year != finished_day.year:
                 if self.prior_years_wh is not None:
                     self.prior_years_wh += self.year_wh + finished_wh
-                    self.prior_years_for = new_day.year
+                    self.prior_years_for = None if self.resync else new_day.year
                 self.month_wh = 0.0
                 self.year_wh = 0.0
             elif new_day.month != finished_day.month:
@@ -169,6 +203,7 @@ class Totals:
             "year_wh": self.year_wh,
             "prior_years_wh": self.prior_years_wh,
             "prior_years_for": self.prior_years_for,
+            "resync": self.resync,
         }
 
     @classmethod
@@ -176,12 +211,15 @@ class Totals:
         """Restore from storage."""
         data = data or {}
         base = data.get("base_day")
+        # Written before 2026.12.31.1: afternoons may be missing, so read all sums again.
+        old = "resync" not in data
         return cls(
             base_day=date.fromisoformat(base) if base else None,
             month_wh=data.get("month_wh"),
             year_wh=data.get("year_wh"),
             prior_years_wh=data.get("prior_years_wh"),
-            prior_years_for=data.get("prior_years_for"),
+            prior_years_for=None if old else data.get("prior_years_for"),
+            resync=old or bool(data["resync"]),
         )
 
 
@@ -285,13 +323,20 @@ class SiteState:
     last_success: datetime | None = None
     status: dict[str, dict] = field(default_factory=dict)  # per inverter (optional)
     status_fetched: datetime | None = None
+    quarters: Quarters = field(default_factory=dict)  # today's 15-minute slots
+    covered_to: datetime | None = None  # today's telemetry was read up to here
 
-    def roll_day(self, new_day: date) -> bool:
-        """Midnight: fold the finished day into the baselines and start a new one."""
+    def roll_day(self, new_day: date, *, complete: bool = True) -> bool:
+        """Midnight: fold the finished day into the baselines and start a new one.
+
+        ``complete`` is False when the day was not read to its end.
+        """
         if self.today is None or self.today.day >= new_day:
             return False
-        self.totals.roll(self.today.day, self.today.energy_wh, new_day)
+        self.totals.roll(self.today.day, self.today.energy_wh, new_day, complete=complete)
         self.today = DayReading(day=new_day, energy_wh=0.0, power_w=0.0)
+        self.quarters = {}
+        self.covered_to = None
         self.overview = None
         self.storage = None
         return True
@@ -337,6 +382,8 @@ class SiteState:
             "last_success": _dt(self.last_success),
             "status": self.status,
             "status_fetched": _dt(self.status_fetched),
+            "quarters": self.quarters,
+            "covered_to": _dt(self.covered_to),
         }
 
     @classmethod
@@ -358,4 +405,6 @@ class SiteState:
             last_success=parse_datetime(data.get("last_success")),
             status=data.get("status") or {},
             status_fetched=parse_datetime(data.get("status_fetched")),
+            quarters=data.get("quarters") or {},
+            covered_to=parse_datetime(data.get("covered_to")),
         )

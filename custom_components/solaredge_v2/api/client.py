@@ -4,8 +4,8 @@ Facts verified against the live API on 2026-10-16:
 
 * ``from``/``to`` must be an Instant (``2026-10-16T05:53:19Z`` or with an
   offset). Offset-free local time is rejected with HTTP 400.
-* QUARTER_HOUR data for a whole day (more than 12 h) is accepted for
-  ``/power`` and ``/inverters/telemetry``.
+* QUARTER_HOUR accepts at most 12 h, otherwise HTTP 400 (enforced for
+  ``/inverters/telemetry`` since 2026-12-29; whole days were accepted before).
 * ``resolution=MONTH`` accepts at most 3 years; ``YEAR`` is unlimited.
 * The only rate-limit headers are ``x-ratelimit-limit-minute`` (10 on the Free
   tier) and ``x-ratelimit-remaining-minute``. There is no monthly counter.
@@ -125,7 +125,7 @@ class SolarEdgeClient:
         )
 
     async def inverter_telemetry(self, site_id: int | str, start: datetime, end: datetime) -> Any:
-        """GET /sites/{id}/inverters/telemetry at QUARTER_HOUR.
+        """GET /sites/{id}/inverters/telemetry at QUARTER_HOUR, at most 12 h.
 
         One call returns power, energy, voltage, current and frequency per inverter.
         """
@@ -135,7 +135,7 @@ class SolarEdgeClient:
         )
 
     async def storage_telemetry(self, site_id: int | str, start: datetime, end: datetime) -> Any:
-        """GET /sites/{id}/storage/telemetry at QUARTER_HOUR."""
+        """GET /sites/{id}/storage/telemetry at QUARTER_HOUR, at most 12 h."""
         return await self.request(
             f"/sites/{site_id}/storage/telemetry",
             [("resolution", "QUARTER_HOUR"), *window(start, end)],

@@ -12,7 +12,7 @@ the built-in `solaredge` integration uses, at the beginning of November 2026.
 
 The integration is built for the **free plan (2,000 credits a month)**:
 
-- **One credit per poll.** One call for the inverter telemetry (15-minute steps since midnight)
+- **One credit per poll.** One call for the inverter telemetry (15-minute steps, last 11.5 hours; the morning is remembered)
   returns power, today's energy, the day's peak, and voltage, current and frequency.
 - **Polls only in daylight**, from sunrise to sunset, plus one final read after sunset.
 - **Credit balance from SolarEdge** (`GET /accounts/credits`, free), read after every poll:
@@ -199,6 +199,8 @@ Each site has its own private file `/config/.storage/solaredge_v2.<entry_id>` ho
 - **token**: the current access/refresh token pair, saved immediately after every rotation;
 - **credit counter**: cycle start, credits used and whether the limit is exhausted, plus the
   last balance from SolarEdge;
+- **today's 15-minute values** (power and energy per inverter), dropped at midnight; one call
+  covers at most 12 hours, so the morning comes from here;
 - **readings**: site and inverter data, today's power, energy, peak and V/I/f, the month, year
   and previous-years baselines, alerts and the time of the last poll.
 
@@ -227,8 +229,8 @@ Rules (the same as in [kriskomp/ha_Pstryk](https://github.com/kriskomp/ha_Pstryk
 
 - `from`/`to` must be an *Instant* (`2026-10-16T05:53:19Z` or with an offset). Local time without
   a zone returns HTTP 400.
-- 15-minute data for a whole day (more than 12 hours) is accepted for `/power` and
-  `/inverters/telemetry`.
+- 15-minute data: at most 12 hours per call, otherwise HTTP 400 (for `/inverters/telemetry`
+  enforced since 29.12.2026; whole days were accepted before).
 - `resolution=MONTH` accepts a window of at most 3 years; `YEAR` has no limit.
 - Rate-limit headers: only `x-ratelimit-limit-minute` (10 on the Free plan) and
   `x-ratelimit-remaining-minute`. The monthly balance has its own endpoint since API 2.3 (`/accounts/credits`).

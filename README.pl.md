@@ -12,7 +12,7 @@ integracja `solaredge`, SolarEdge wyłącza na początku listopada 2026.
 
 Integracja jest zaprojektowana pod **darmowy plan (2000 kredytów miesięcznie)**:
 
-- **1 kredyt na odczyt.** Jedno zapytanie o telemetrię falownika (kroki 15-minutowe od północy)
+- **1 kredyt na odczyt.** Jedno zapytanie o telemetrię falownika (kroki 15-minutowe, ostatnie 11,5 h; poranek jest zapamiętany)
   daje moc, energię dziś, szczyt dnia oraz napięcie, prąd i częstotliwość.
 - **Odczyty tylko w dzień**, od wschodu do zachodu słońca, plus jeden odczyt końcowy po zachodzie.
 - **Saldo kredytów z SolarEdge** (`GET /accounts/credits`, darmowe), pobierane po każdym
@@ -196,6 +196,8 @@ zapisane są:
 - **token**: aktualna para access/refresh token, zapisywana natychmiast po każdej rotacji;
 - **licznik kredytów**: początek cyklu, wykorzystane kredyty, informacja, czy limit się wyczerpał,
   i ostatnie saldo z SolarEdge;
+- **dzisiejsze wartości 15-minutowe** (moc i energia falowników), usuwane o północy; jedno
+  zapytanie obejmuje najwyżej 12 h, więc poranek pochodzi stąd;
 - **odczyty**: dane instalacji i falowników, dzisiejsza moc, energia, szczyt i U/I/f, bazy
   miesiąca, roku i lat poprzednich, alerty oraz czas ostatniego odczytu.
 
@@ -224,8 +226,8 @@ Zasady (te same co w [kriskomp/ha_Pstryk](https://github.com/kriskomp/ha_Pstryk)
 
 - `from`/`to` muszą być typu *Instant* (`2026-10-16T05:53:19Z` albo z offsetem). Czas lokalny
   bez strefy daje HTTP 400.
-- Dane 15-minutowe za cały dzień (ponad 12 h) są akceptowane dla `/power` i
-  `/inverters/telemetry`.
+- Dane 15-minutowe: najwyżej 12 h w jednym zapytaniu, inaczej HTTP 400 (dla
+  `/inverters/telemetry` egzekwowane od 29.12.2026; wcześniej przechodził cały dzień).
 - `resolution=MONTH` przyjmuje okno maksymalnie 3 lat, `YEAR` nie ma limitu.
 - Nagłówki limitów: tylko `x-ratelimit-limit-minute` (10 na planie Free) i
   `x-ratelimit-remaining-minute`. Saldo miesięczne ma od API 2.3 osobny adres (`/accounts/credits`).

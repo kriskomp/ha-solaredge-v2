@@ -8,6 +8,22 @@ Numeracja wersji: `RRRR.MM.DD.N`. Wydanie na GitHubie powstaje automatycznie po 
 w `manifest.json` na gałęzi `main`, a jego opis to odpowiednia sekcja tego pliku: najpierw po
 angielsku, niżej po polsku.
 
+## 2026.12.31.2
+
+- Requires Home Assistant **2026.12** or newer; the tests now run on 2026.12.4.
+- When SolarEdge does not answer (timeout, no connection), the outage is logged once as info
+  instead of an error. HTTP errors and certificate problems are still logged as errors.
+- New tests prove that tokens and the Client Secret never reach the log, error messages or URLs.
+- README: installation through the built-in Marketplace, which replaced HACS.
+
+### Polski
+
+- Wymaga Home Assistant **2026.12** lub nowszego; testy działają teraz na 2026.12.4.
+- Brak odpowiedzi SolarEdge (timeout, brak połączenia) trafia do logu raz jako informacja, a nie
+  błąd. Błędy HTTP i problemy z certyfikatem nadal są błędami.
+- Nowe testy pilnują, że tokeny i Client Secret nie trafiają do logu, komunikatów ani adresów.
+- README: instalacja przez wbudowany Marketplace, który zastąpił HACS.
+
 ## 2026.12.31.1
 
 - **Fixed: no data after 12:00** (`HTTP 400: resolution=QUARTER_HOUR supports a maximum window

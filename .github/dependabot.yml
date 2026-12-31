@@ -9,4 +9,7 @@ updates:
     directory: /
     schedule:
       interval: weekly
+    groups:
+      home-assistant:  # the harness pins its core exactly, so they move together
+        patterns: [homeassistant, pytest-homeassistant]
     open-pull-requests-limit: 5

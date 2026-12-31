@@ -30,7 +30,7 @@ jobs:
           { pip install -r requirements-dev.txt && pip install -r requirements-core.txt; } 2>&1 | tee install.log || {
             echo "::error title=install::$(tail -c 6000 install.log | sed ':a;N;$!ba;s/%/%25/g;s/\r/%0D/g;s/\n/%0A/g')"; exit 1; }
       - name: Verify runtime versions
-        run: python -c "from importlib.metadata import version; import sys; print(version('homeassistant')); assert sys.version_info[:2] == (3, 14)"
+        run: python -c "from importlib.metadata import version; import sys; print(version('homeassistant'), sys.version); assert 'homeassistant==' + version('homeassistant') == open('requirements-core.txt').read().strip() and sys.version_info >= (3, 14, 2)"
       - name: Run the suite
         shell: bash
         run: |

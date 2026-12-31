@@ -19,8 +19,10 @@ from dataclasses import dataclass, replace
 from datetime import UTC, date, datetime, time, timedelta, tzinfo
 import json
 import os
+import ssl
 from typing import Any
 
+from aiohttp import ClientError, ClientSSLError
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import CALLBACK_TYPE, HomeAssistant, callback
 from homeassistant.exceptions import (
@@ -32,7 +34,11 @@ from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.event import async_track_point_in_utc_time
 from homeassistant.helpers.storage import Store
-from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
+from homeassistant.helpers.update_coordinator import (
+    DataUpdateCoordinator,
+    UpdateFailed,
+    UpdateFailedUnreachable,
+)
 from homeassistant.util import dt as dt_util
 
 from .api import (
@@ -40,6 +46,7 @@ from .api import (
     SiteMetadata,
     SolarEdgeAuthenticationError,
     SolarEdgeClient,
+    SolarEdgeConnectionError,
     SolarEdgeCreditLimitError,
     SolarEdgeError,
     SolarEdgeOAuthError,
@@ -107,6 +114,15 @@ TELEMETRY_WINDOW = timedelta(hours=11, minutes=30)  # QUARTER_HOUR: 12 h at most
 TELEMETRY_OVERLAP = timedelta(hours=1)  # late uploads, and light before sunrise
 FINAL_POLL_SLACK = timedelta(minutes=5)
 MIN_DELAY = timedelta(seconds=5)
+
+
+def _unreachable(err: SolarEdgeError) -> bool:
+    """True when nothing answered; an HTTP status or a failed certificate check is an answer."""
+    return (
+        isinstance(err, SolarEdgeConnectionError)
+        and isinstance(err.__cause__, TimeoutError | ClientError)
+        and not isinstance(err.__cause__, ClientSSLError | ssl.SSLError)
+    )
 
 
 def _quarter(moment: datetime) -> datetime:
@@ -757,7 +773,9 @@ class SolarEdgeCoordinator(DataUpdateCoordinator[SiteState]):
         except SolarEdgeRateLimitError as err:
             raise UpdateFailed(translation_domain=DOMAIN, translation_key="rate_limited") from err
         except SolarEdgeError as err:
-            raise UpdateFailed(
+            # No answer at all is logged as info, a refusal or a TLS failure as an error.
+            failure = UpdateFailedUnreachable if _unreachable(err) else UpdateFailed
+            raise failure(
                 translation_domain=DOMAIN,
                 translation_key="update_failed",
                 translation_placeholders={"error": str(err)},

@@ -2,7 +2,6 @@
 
 [English](README.md) | **Polski**
 
-[![HACS Custom](https://img.shields.io/badge/HACS-Custom-41BDF5.svg)](https://hacs.xyz/docs/faq/custom_repositories)
 [![Test](https://github.com/kriskomp/ha-solaredge-v2/actions/workflows/test.yml/badge.svg)](https://github.com/kriskomp/ha-solaredge-v2/actions/workflows/test.yml)
 [![Wydanie](https://img.shields.io/github/v/release/kriskomp/ha-solaredge-v2)](https://github.com/kriskomp/ha-solaredge-v2/releases)
 
@@ -52,11 +51,15 @@ polsku i po angielsku i przełącza się sam według języka ustawionego w profi
 Im więcej grup sensorów płatnych „na odczyt” włączysz, tym rzadziej integracja może odczytywać
 dane. Przed zapisaniem opcji integracja pokazuje wyliczony interwał.
 
-## Instalacja (HACS)
+## Instalacja
 
-1. HACS → ⋮ → *Custom repositories* → `https://github.com/kriskomp/ha-solaredge-v2`, typ
-   *Integration*.
-2. Zainstaluj **SolarEdge Monitoring API v2** i zrestartuj Home Assistant.
+Wymaga Home Assistant 2026.12 lub nowszego. Wbudowany **Marketplace** zastąpił HACS w 2026.11.
+
+[![Otwórz to repozytorium w Marketplace](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=kriskomp&repository=ha-solaredge-v2&category=integration)
+
+1. Otwórz link powyżej albo wejdź w *Ustawienia → Marketplace* i dodaj
+   `https://github.com/kriskomp/ha-solaredge-v2` jako własne repozytorium, typ *Integration*.
+2. Zainstaluj **SolarEdge Monitoring API v2**. Po aktualizacji zrestartuj Home Assistant.
 
 Integracja używa domeny `solaredge_v2`, tak jak inne integracje oparte na API v2, więc
 instaluje się tylko jedną z nich. Wbudowana integracja `solaredge` może działać obok.

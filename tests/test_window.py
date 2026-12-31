@@ -10,7 +10,7 @@ from zoneinfo import ZoneInfo
 from freezegun.api import FrozenDateTimeFactory
 from homeassistant.core import HomeAssistant
 import pytest
-from pytest_homeassistant_custom_component.test_util.aiohttp import AiohttpClientMocker
+from pytest_homeassistant.test_util.aiohttp import AiohttpClientMocker
 
 from custom_components.solaredge_v2.api.models import parse_datetime, parse_telemetry
 from custom_components.solaredge_v2.state import SiteState, Totals, summarize_inverters
